@@ -112,6 +112,12 @@ pub async fn patch_category(
     let mut name: Option<String> = None;
     let mut id: Option<Uuid> = None;
 
+    {
+        // create new id for patch image path
+        let mut lock = image_metadata.lock().await;
+        lock.id = uuid::Uuid::new_v4();
+    }
+
     while let Some(field) = multipart.next_field().await.unwrap_or_default() {
         let field_name = field.name().unwrap_or_default().to_string();
 
@@ -135,10 +141,6 @@ pub async fn patch_category(
                             Ok(id_parsed) => {
                                 // nice we have a fuckin cool and sweet Uuid
                                 id = Some(id_parsed);
-                                {
-                                    let mut lock = image_metadata.lock().await;
-                                    lock.id = id_parsed;
-                                }
                             }
                             Err(e) => {
                                 return Err((StatusCode::BAD_REQUEST, format!("illegal id: {e}")));
@@ -226,7 +228,7 @@ pub async fn patch_category(
         && let Some(id) = &id
     {
         let image_metadata = image_metadata.lock().await;
-        dbg!(&image_metadata);
+        println!("image metadata: {image_metadata:?}");
 
         let query_result = sqlx::query_as!(
             CategorySchema,
@@ -273,7 +275,57 @@ pub async fn patch_category(
             let all_items = get_all_categories_from_database(&app_state).await?;
             return Ok(all_items);
         }
+    } else if name.is_none()
+        && let Some(id) = &id
+    {
+        let image_metadata = image_metadata.lock().await;
+        println!("image metadata: {image_metadata:?}");
+
+        let query_result = sqlx::query_as!(
+            CategorySchema,
+            r#"
+                UPDATE categories 
+                SET
+                    img_md = $2,
+                    img_md_width = $3,
+                    img_md_height = $4,
+                    img_lg = $5,
+                    img_lg_width = $6,
+                    img_lg_height = $7,
+                    img_xl = $8,
+                    img_xl_width = $9,
+                    img_xl_height = $10,
+                    img_vt = $11,
+                    img_vt_width = $12,
+                    img_vt_height = $13
+
+                WHERE category_id = $1
+            "#,
+            id,
+            image_metadata.img_md,
+            image_metadata.img_md_width,
+            image_metadata.img_md_height,
+            image_metadata.img_lg,
+            image_metadata.img_lg_width,
+            image_metadata.img_lg_height,
+            image_metadata.img_xl,
+            image_metadata.img_xl_width,
+            image_metadata.img_xl_height,
+            image_metadata.img_vt,
+            image_metadata.img_vt_width,
+            image_metadata.img_vt_height
+        )
+        .execute(&app_state.pool)
+        .await;
+
+        if let Err(e) = query_result {
+            return Err((StatusCode::INTERNAL_SERVER_ERROR, format!("Database Error: {e}")));
+        } else {
+            let all_items = get_all_categories_from_database(&app_state).await?;
+            return Ok(all_items);
+        }
     }
+
     Err((StatusCode::INTERNAL_SERVER_ERROR, "logic error".to_string()))
 }
 

@@ -42,13 +42,15 @@ pub async fn process_images(
     img: &DynamicImage,
     image_metadata: Arc<Mutex<ImageMetadata>>,
 ) -> Result<(), (StatusCode, String)> {
+    let img = &DynamicImage::ImageRgba8(img.to_rgba8());
+
     let (w, h) = (img.width(), img.height());
 
     // will we transcode each size?
     let (md_is_needed, lg_is_needed, xl_is_needed, vt_is_needed) = sizes_needed(Category, w, h);
 
     // will we resize each size?
-    let (md_resize_is_needed, lg_resize_is_needed, xl_resize_is_needed, vt_resize_is_needed) = re_sizes_needed(Category, w, h);
+    let (md_resize_is_needed, lg_resize_is_needed, xl_resize_is_needed) = re_sizes_needed(Category, w);
 
     // run some tasks that require reading the Mutex
     {
@@ -74,10 +76,10 @@ pub async fn process_images(
 
     println!("starting resize");
     let (md_img_res, lg_img_res, xl_img_res, vt_img_res) = tokio::join!(
-        resize_image(img, Arc::clone(&image_metadata), Md, md_is_needed, md_resize_is_needed, w, h),
-        resize_image(img, Arc::clone(&image_metadata), Lg, lg_is_needed, lg_resize_is_needed, w, h),
-        resize_image(img, Arc::clone(&image_metadata), Xl, xl_is_needed, xl_resize_is_needed, w, h),
-        resize_image(img, Arc::clone(&image_metadata), Vt, vt_is_needed, vt_resize_is_needed, w, h),
+        resize_image(img, Arc::clone(&image_metadata), Md, md_is_needed, md_resize_is_needed),
+        resize_image(img, Arc::clone(&image_metadata), Lg, lg_is_needed, lg_resize_is_needed),
+        resize_image(img, Arc::clone(&image_metadata), Xl, xl_is_needed, xl_resize_is_needed),
+        resize_image_vt(img, Arc::clone(&image_metadata), vt_is_needed),
     );
 
     let (md_img, lg_img, xl_img, vt_img);
@@ -183,17 +185,17 @@ pub async fn resize_image(
     size: Size,
     is_needed: bool,
     resize_is_needed: bool,
-    w: u32,
-    h: u32,
 ) -> anyhow::Result<Option<DynamicImage>, anyhow::Error> {
     println!("resize of size: {:#?}", size);
+    let (w, h) = (img.width(), img.height());
+
     let new_img = if is_needed {
         if resize_is_needed {
             let resize_factor = match size {
                 Md => 700.0 / w as f64,
                 Lg => 1600.0 / w as f64,
                 Xl => 2500.0 / w as f64,
-                Vt => 2400.0 / h as f64,
+                Vt => unreachable!("Vt is handled by resize_image_vt"),
             };
 
             let (new_w, new_h) = ((w as f64 * resize_factor) as i32, (h as f64 * resize_factor) as i32);
@@ -214,24 +216,10 @@ pub async fn resize_image(
                     lock.img_xl_width = Some(new_w);
                     lock.img_xl_height = Some(new_h);
                 }
-                Vt => {
-                    let mut lock = image_metadata.lock().await;
-                    lock.img_vt_width = new_h / 2;
-                    lock.img_vt_height = new_h;
-                }
+                Vt => unreachable!("Vt is handled by resize_image_vt"),
             }
 
-            match size {
-                Md | Lg | Xl => DynamicImage::ImageRgba8(imageops::resize(img, new_w as u32, new_h as u32, imageops::FilterType::Triangle)),
-                _ => {
-                    let new_w = new_w as u32;
-                    let new_h = new_h as u32;
-                    let x_crop = (new_w / 2) - (new_h / 4);
-
-                    img.resize(new_w, new_h, imageops::FilterType::Triangle)
-                        .crop_imm(x_crop, 0, new_h / 2, new_h)
-                }
-            }
+            DynamicImage::ImageRgba8(imageops::resize(img, new_w as u32, new_h as u32, imageops::FilterType::Triangle))
         } else {
             // this particular size is needed, but resize is NOT needed
             match size {
@@ -253,19 +241,54 @@ pub async fn resize_image(
                     lock.img_xl_height = Some(h as i32);
                     img.clone()
                 }
-                _ => {
-                    let mut lock = image_metadata.lock().await;
-                    lock.img_vt_width = (h / 2) as i32;
-                    lock.img_vt_height = h as i32;
-                    let x_crop = (w / 2) - (h / 4);
-                    img.crop_imm(x_crop, 0, h / 2, h)
-                }
+                Vt => unreachable!("Vt is handled by resize_image_vt"),
             }
         }
     } else {
         return Ok(None);
     };
     Ok(Some(new_img))
+}
+
+/// Mobile image: the largest 1:2 (width:height) rectangle from the center
+/// of the image, shrunk to 1200×2400 if it's bigger than that.
+pub async fn resize_image_vt(
+    img: &DynamicImage,
+    image_metadata: Arc<Mutex<ImageMetadata>>,
+    is_needed: bool,
+) -> anyhow::Result<Option<DynamicImage>, anyhow::Error> {
+    if !is_needed {
+        return Ok(None);
+    }
+
+    let (w, h) = (img.width(), img.height());
+
+    let (crop_w, crop_h) = if w * 2 > h {
+        // Wider than 1:2: keep the full height, trim the sides.
+        (h / 2, h)
+    } else {
+        // Taller than 1:2: keep the full width, trim the top and bottom.
+        (w, w * 2)
+    };
+
+    // Center the crop.
+    let left = (w - crop_w) / 2;
+    let top = (h - crop_h) / 2;
+    let cropped = img.crop_imm(left, top, crop_w, crop_h);
+
+    // Only shrink, never enlarge.
+    let vt_img = if crop_h > 2400 {
+        cropped.resize_exact(1200, 2400, imageops::FilterType::Triangle)
+    } else {
+        cropped
+    };
+
+    // Record the size of the image we actually produced.
+    let mut lock = image_metadata.lock().await;
+    lock.img_vt_width = vt_img.width() as i32;
+    lock.img_vt_height = vt_img.height() as i32;
+
+    Ok(Some(vt_img))
 }
 
 pub fn encode_image_to_bytes(is_needed: bool, sized_img: &Option<DynamicImage>) -> Result<Option<Vec<u8>>, anyhow::Error> {
@@ -329,24 +352,23 @@ pub fn sizes_needed(image_type: ImageType, w: u32, h: u32) -> (bool, bool, bool,
     }
 }
 
-pub fn re_sizes_needed(image_type: ImageType, w: u32, h: u32) -> (bool, bool, bool, bool) {
+pub fn re_sizes_needed(image_type: ImageType, w: u32) -> (bool, bool, bool) {
     match image_type {
         Category => {
             // the logic here is wrong
             let md_resize_is_needed = w > 700;
             let lg_resize_is_needed = w > 1600;
             let xl_resize_is_needed = w > 2500;
-            let vt_resize_is_needed = h > 2400;
 
-            (md_resize_is_needed, lg_resize_is_needed, xl_resize_is_needed, vt_resize_is_needed)
+            (md_resize_is_needed, lg_resize_is_needed, xl_resize_is_needed)
         }
         Painting => {
             //
-            (false, false, false, false)
+            (false, false, false)
         }
         Slideshow => {
             //
-            (false, false, false, false)
+            (false, false, false)
         }
     }
 }
