@@ -118,16 +118,22 @@ pub async fn patch_category(
         lock.id = uuid::Uuid::new_v4();
     }
 
-    while let Some(field) = multipart.next_field().await.unwrap_or_default() {
+    while let Some(field) = multipart
+        .next_field()
+        .await
+        .map_err(|e| (StatusCode::BAD_REQUEST, format!("Multipart form error: {e}")))?
+    {
         let field_name = field.name().unwrap_or_default().to_string();
 
         match field_name.as_str() {
             "name" => match field.text().await {
                 Ok(text) => {
-                    name = Some(text.to_string());
+                    if !text.trim().is_empty() {
+                        name = Some(text);
+                    }
                 }
                 Err(e) => {
-                    eprintln!("illegal idx value. taking as blank and allowing to continue: {e}");
+                    return Err((StatusCode::BAD_REQUEST, format!("Multipart form error: {e}")));
                 }
             },
             "idx" => {
@@ -351,15 +357,24 @@ pub async fn post_category(
 
     let mut img: Option<DynamicImage> = None;
 
-    while let Some(field) = multipart.next_field().await.unwrap_or_default() {
+    while let Some(field) = multipart
+        .next_field()
+        .await
+        .map_err(|e| (StatusCode::BAD_REQUEST, format!("Multipart form error: {e}")))?
+    {
         let field_name = field.name().unwrap_or_default().to_string();
 
         match field_name.as_str() {
-            "name" => {
-                let mut lock = image_metadata.lock().await;
-                lock.name = field.text().await.unwrap_or_default();
-                println!("we have a name: {}", lock.name);
-            }
+            "name" => match field.text().await {
+                Ok(name) => {
+                    let mut lock = image_metadata.lock().await;
+                    lock.name = name;
+                    println!("we have a name: {}", lock.name);
+                }
+                Err(e) => {
+                    return Err((StatusCode::BAD_REQUEST, format!("Multipart form error: {e}")));
+                }
+            },
             "idx" => match field.text().await {
                 Ok(idx_text) => match idx_text.parse::<i32>() {
                     Ok(idx) => {
@@ -403,12 +418,18 @@ pub async fn post_category(
         }
     }
 
+    if image_metadata.lock().await.name.trim().is_empty() {
+        return Err((StatusCode::BAD_REQUEST, "Name is required".into()));
+    }
+
+    let Some(img) = img else {
+        return Err((StatusCode::BAD_REQUEST, "Image is required".into()));
+    };
+
     /////////////////////////////////////////////////////////////
     ///////////////// PROCESS IMAGES ////////////////////////////
     /////////////////////////////////////////////////////////////
-    if let Some(img) = img {
-        process_images(&app_state, &img, Arc::clone(&image_metadata)).await?;
-    }
+    process_images(&app_state, &img, Arc::clone(&image_metadata)).await?;
 
     {
         let category = image_metadata.lock().await;

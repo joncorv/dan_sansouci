@@ -1,5 +1,6 @@
 use aws_sdk_s3 as s3;
 use aws_sdk_s3::primitives::ByteStream;
+use aws_sdk_s3::error::DisplayErrorContext;
 use axum::Json;
 use axum::Router;
 use axum::extract::Multipart;
@@ -42,7 +43,7 @@ pub async fn process_images(
     img: &DynamicImage,
     image_metadata: Arc<Mutex<ImageMetadata>>,
 ) -> Result<(), (StatusCode, String)> {
-    let img = &DynamicImage::ImageRgba8(img.to_rgba8());
+    let img = DynamicImage::ImageRgba8(img.to_rgba8());
 
     let (w, h) = (img.width(), img.height());
 
@@ -75,12 +76,23 @@ pub async fn process_images(
     }
 
     println!("starting resize");
-    let (md_img_res, lg_img_res, xl_img_res, vt_img_res) = tokio::join!(
-        resize_image(img, Arc::clone(&image_metadata), Md, md_is_needed, md_resize_is_needed),
-        resize_image(img, Arc::clone(&image_metadata), Lg, lg_is_needed, lg_resize_is_needed),
-        resize_image(img, Arc::clone(&image_metadata), Xl, xl_is_needed, xl_resize_is_needed),
-        resize_image_vt(img, Arc::clone(&image_metadata), vt_is_needed),
-    );
+    let metadata = Arc::clone(&image_metadata);
+    let resize_result = tokio::task::spawn_blocking(move || {
+        let (mut md_img_res, mut lg_img_res, mut xl_img_res, mut vt_img_res) = (Ok(None), Ok(None), Ok(None), Ok(None));
+        rayon::scope(|s| {
+            s.spawn(|_| md_img_res = resize_image(&img, Arc::clone(&metadata), Md, md_is_needed, md_resize_is_needed));
+            s.spawn(|_| lg_img_res = resize_image(&img, Arc::clone(&metadata), Lg, lg_is_needed, lg_resize_is_needed));
+            s.spawn(|_| xl_img_res = resize_image(&img, Arc::clone(&metadata), Xl, xl_is_needed, xl_resize_is_needed));
+            s.spawn(|_| vt_img_res = resize_image_vt(&img, Arc::clone(&metadata), vt_is_needed));
+        });
+        (md_img_res, lg_img_res, xl_img_res, vt_img_res)
+    })
+    .await;
+
+    let (md_img_res, lg_img_res, xl_img_res, vt_img_res) = match resize_result {
+        Ok(val) => val,
+        Err(e) => return Err((StatusCode::INTERNAL_SERVER_ERROR, format!("Image resize error: {e}"))),
+    };
 
     let (md_img, lg_img, xl_img, vt_img);
     match md_img_res {
@@ -169,17 +181,17 @@ pub async fn process_images(
         )
     };
 
-    let (_a, _b, _c, _d) = tokio::join!(
+    tokio::try_join!(
         upload_object(&app_state.s3_client, &app_state.s3_bucket_name, &md_path, md_bytes, md_is_needed,),
         upload_object(&app_state.s3_client, &app_state.s3_bucket_name, &lg_path, lg_bytes, lg_is_needed,),
         upload_object(&app_state.s3_client, &app_state.s3_bucket_name, &xl_path, xl_bytes, xl_is_needed,),
         upload_object(&app_state.s3_client, &app_state.s3_bucket_name, &vt_path, vt_bytes, vt_is_needed,),
-    );
+    )?;
 
     Ok(())
 }
 
-pub async fn resize_image(
+pub fn resize_image(
     img: &DynamicImage,
     image_metadata: Arc<Mutex<ImageMetadata>>,
     size: Size,
@@ -202,17 +214,17 @@ pub async fn resize_image(
 
             match size {
                 Md => {
-                    let mut lock = image_metadata.lock().await;
+                    let mut lock = image_metadata.blocking_lock();
                     lock.img_md_width = new_w;
                     lock.img_md_height = new_h;
                 }
                 Lg => {
-                    let mut lock = image_metadata.lock().await;
+                    let mut lock = image_metadata.blocking_lock();
                     lock.img_lg_width = Some(new_w);
                     lock.img_lg_height = Some(new_h);
                 }
                 Xl => {
-                    let mut lock = image_metadata.lock().await;
+                    let mut lock = image_metadata.blocking_lock();
                     lock.img_xl_width = Some(new_w);
                     lock.img_xl_height = Some(new_h);
                 }
@@ -224,19 +236,19 @@ pub async fn resize_image(
             // this particular size is needed, but resize is NOT needed
             match size {
                 Md => {
-                    let mut lock = image_metadata.lock().await;
+                    let mut lock = image_metadata.blocking_lock();
                     lock.img_md_width = w as i32;
                     lock.img_md_height = h as i32;
                     img.clone()
                 }
                 Lg => {
-                    let mut lock = image_metadata.lock().await;
+                    let mut lock = image_metadata.blocking_lock();
                     lock.img_lg_width = Some(w as i32);
                     lock.img_lg_height = Some(h as i32);
                     img.clone()
                 }
                 Xl => {
-                    let mut lock = image_metadata.lock().await;
+                    let mut lock = image_metadata.blocking_lock();
                     lock.img_xl_width = Some(w as i32);
                     lock.img_xl_height = Some(h as i32);
                     img.clone()
@@ -252,7 +264,7 @@ pub async fn resize_image(
 
 /// Mobile image: the largest 1:2 (width:height) rectangle from the center
 /// of the image, shrunk to 1200×2400 if it's bigger than that.
-pub async fn resize_image_vt(
+pub fn resize_image_vt(
     img: &DynamicImage,
     image_metadata: Arc<Mutex<ImageMetadata>>,
     is_needed: bool,
@@ -284,7 +296,7 @@ pub async fn resize_image_vt(
     };
 
     // Record the size of the image we actually produced.
-    let mut lock = image_metadata.lock().await;
+    let mut lock = image_metadata.blocking_lock();
     lock.img_vt_width = vt_img.width() as i32;
     lock.img_vt_height = vt_img.height() as i32;
 
@@ -311,11 +323,11 @@ async fn upload_object(
     key: &str,
     bytes: Option<Vec<u8>>,
     validation: bool,
-) -> Result<(), anyhow::Error> {
+) -> Result<(), (StatusCode, String)> {
     if validation && let Some(bytes) = bytes {
         let body = ByteStream::from(bytes);
 
-        client
+        if let Err(e) = client
             .put_object()
             .bucket(bucket)
             .key(key)
@@ -323,7 +335,10 @@ async fn upload_object(
             .content_type("image/webp")
             .cache_control("public, max-age=31536000, immutable")
             .send()
-            .await?;
+            .await
+        {
+            return Err((StatusCode::INTERNAL_SERVER_ERROR, format!("S3 upload error: {}", DisplayErrorContext(&e))));
+        }
 
         println!("Uploadedto {}/{}", bucket, key);
     }
