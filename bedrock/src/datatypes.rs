@@ -36,8 +36,8 @@ pub struct ImageMetadata {
     pub id: Uuid,
     pub idx: i32,
     pub name: String,
-    pub medium: String,
-    pub dimensions: String,
+    pub medium: Option<String>,
+    pub dimensions: Option<String>,
 
     pub img_md: String,
     pub img_md_width: i32,
@@ -107,8 +107,8 @@ pub struct PaintingSchema {
     pub category_id: Uuid,
     pub idx: i32,
     pub name: String,
-    pub medium: String,
-    pub dimensions: String,
+    pub medium: Option<String>,
+    pub dimensions: Option<String>,
 
     pub img_md: String,
     pub img_md_width: i32,

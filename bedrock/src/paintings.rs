@@ -39,8 +39,7 @@ use crate::image_processing::process_images;
 
 pub fn build_routes_paintings() -> Router<AppState> {
     Router::new()
-        .route("/painting", post(post_painting))
-        .route("/paintings/{category_id}", get(get_paintings_by_category_id))
+        .route("/paintings/{category_id}", get(get_paintings_by_category_id).post(post_painting))
         .route("/painting/{id}", patch(patch_painting).delete(delete_painting))
         .route("/sort-paintings", patch(sort_paintings))
 }
@@ -63,6 +62,7 @@ pub async fn patch_painting(State(app_state): State<AppState>) -> impl IntoRespo
 #[axum::debug_handler]
 pub async fn post_painting(
     State(app_state): State<AppState>,
+    Path(category_id): Path<Uuid>,
     mut multipart: Multipart,
 ) -> Result<(StatusCode, Json<Vec<PaintingSchema>>), (StatusCode, String)> {
     let image_metadata = Arc::new(Mutex::new(ImageMetadata::default()));
@@ -113,13 +113,25 @@ pub async fn post_painting(
             "medium" => match field.text().await {
                 Ok(text) => {
                     if !text.trim().is_empty() {
+                        println!("we have a medium: {}", text);
                         let mut lock = image_metadata.lock().await;
                         lock.medium = Some(text);
-                        println!("we have an index: {}", idx);
                     }
                 }
                 Err(e) => {
-                    return Err((StatusCode::BAD_REQUEST, format!("Painting name is required")));
+                    return Err((StatusCode::BAD_REQUEST, format!("Illegal medium field: {e}")));
+                }
+            },
+            "dimensions" => match field.text().await {
+                Ok(text) => {
+                    if !text.trim().is_empty() {
+                        println!("we have dimensions: {}", text);
+                        let mut lock = image_metadata.lock().await;
+                        lock.dimensions = Some(text);
+                    }
+                }
+                Err(e) => {
+                    return Err((StatusCode::BAD_REQUEST, format!("Illegal dimensions field: {e}")));
                 }
             },
             "img" => {
@@ -160,13 +172,14 @@ pub async fn post_painting(
     process_images(&app_state, &img, Arc::clone(&image_metadata)).await?;
 
     {
-        let slideshow = image_metadata.lock().await;
+        let painting = image_metadata.lock().await;
 
         let query_result = sqlx::query_as!(
-            SlideshowSchema,
+            PaintingSchema,
             r#"
-                INSERT INTO slideshow (
+                INSERT INTO paintings (
                     id,
+                    category_id,
                     idx,
                     img_md,
                     img_md_width,
@@ -176,27 +189,22 @@ pub async fn post_painting(
                     img_lg_height,
                     img_xl,
                     img_xl_width,
-                    img_xl_height,
-                    img_vt,
-                    img_vt_width,
-                    img_vt_height
+                    img_xl_height
                 )
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
             "#,
-            slideshow.id,
-            slideshow.idx,
-            slideshow.img_md,
-            slideshow.img_md_width,
-            slideshow.img_md_height,
-            slideshow.img_lg,
-            slideshow.img_lg_width,
-            slideshow.img_lg_height,
-            slideshow.img_xl,
-            slideshow.img_xl_width,
-            slideshow.img_xl_height,
-            slideshow.img_vt,
-            slideshow.img_vt_width,
-            slideshow.img_vt_height
+            painting.id,
+            &category_id,
+            painting.idx,
+            painting.img_md,
+            painting.img_md_width,
+            painting.img_md_height,
+            painting.img_lg,
+            painting.img_lg_width,
+            painting.img_lg_height,
+            painting.img_xl,
+            painting.img_xl_width,
+            painting.img_xl_height,
         )
         .execute(&app_state.pool)
         .await;
@@ -204,7 +212,7 @@ pub async fn post_painting(
         if let Err(e) = query_result {
             Err((StatusCode::INTERNAL_SERVER_ERROR, format!("Database Error: {e}")))
         } else {
-            let all_items = get_all_slideshows_from_database(&app_state).await?;
+            let all_items = get_all_paintings_by_category_id(&app_state, &category_id).await?;
             Ok(all_items)
         }
     }
