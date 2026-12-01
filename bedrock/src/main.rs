@@ -35,7 +35,7 @@ async fn main() {
 
     logging::create_tracing();
 
-    let cors = CorsLayer::new().allow_methods(Any).allow_origin(Any);
+    let cors = CorsLayer::new().allow_methods(Any).allow_origin(Any).allow_headers(Any);
 
     let pool = PgPoolOptions::new()
         .max_connections(5)

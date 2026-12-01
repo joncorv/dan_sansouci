@@ -86,7 +86,7 @@ pub async fn patch_painting(
                     }
                 }
                 Err(e) => {
-                    return Err((StatusCode::BAD_REQUEST, "Name is required".into()));
+                    return Err((StatusCode::BAD_REQUEST, format!("Illegal medium field: {e}")));
                 }
             },
             "dimensions" => match field.text().await {
@@ -97,7 +97,7 @@ pub async fn patch_painting(
                     }
                 }
                 Err(e) => {
-                    return Err((StatusCode::BAD_REQUEST, "Name is required".into()));
+                    return Err((StatusCode::BAD_REQUEST, format!("Illegal dimensions field: {e}")));
                 }
             },
             "idx" => {
@@ -128,72 +128,79 @@ pub async fn patch_painting(
         }
     }
 
+    let Some(name) = name else {
+        return Err((StatusCode::BAD_REQUEST, "Name is required".into()));
+    };
+
     /////////////////////////////////////////////////////////////
     ///////////////// PROCESS IMAGES ////////////////////////////
     /////////////////////////////////////////////////////////////
-    if let Some(img) = img {
-        process_images(&app_state, &img, Arc::clone(&image_metadata)).await?;
+    if let Some(img) = &img {
+        process_images(&app_state, img, Arc::clone(&image_metadata)).await?;
+    }
 
-        let image_metadata = image_metadata.lock().await;
-        println!("image metadata: {image_metadata:?}");
+    let painting = image_metadata.lock().await;
 
-        // Convert img_md data to options
-        let (img_md, img_md_width, img_md_height) = if image_metadata.img_md.is_empty() {
-            (
-                Some(image_metadata.img_md.clone()),
-                Some(image_metadata.img_md_width),
-                Some(image_metadata.img_md_height),
-            )
-        } else {
-            (None, None, None)
-        };
-
-        let query_result = sqlx::query_as!(
-            PaintingSchema,
+    let query_result = if img.is_some() {
+        sqlx::query!(
             r#"
-                UPDATE paintings 
+                UPDATE paintings
                 SET
-                    name            = COALESCE($2, name),
-                    medium          = COALESCE($3, medium),
-                    dimensions      = COALESCE($4, dimensions),
-                    img_md          = COALESCE($5, img_md),
-                    img_md_width    = COALESCE($6, img_md_width),
-                    img_md_height   = COALESCE($7, img_md_height),
-                    img_lg          = COALESCE($8, img_lg),
-                    img_lg_width    = COALESCE($9, img_lg_width),
-                    img_lg_height   = COALESCE($10, img_lg_height),
-                    img_xl          = COALESCE($11, img_xl),
-                    img_xl_width    = COALESCE($12, img_xl_width),
-                    img_xl_height   = COALESCE($13, img_xl_height)
-
+                    name = $2,
+                    medium = $3,
+                    dimensions = $4,
+                    img_md = $5,
+                    img_md_width = $6,
+                    img_md_height = $7,
+                    img_lg = $8,
+                    img_lg_width = $9,
+                    img_lg_height = $10,
+                    img_xl = $11,
+                    img_xl_width = $12,
+                    img_xl_height = $13
                 WHERE id = $1
             "#,
-            &id,
+            id,
             name,
-            image_metadata.medium,
-            image_metadata.dimensions,
-            img_md,
-            img_md_width,
-            img_md_height,
-            image_metadata.img_lg,
-            image_metadata.img_lg_width,
-            image_metadata.img_lg_height,
-            image_metadata.img_xl,
-            image_metadata.img_xl_width,
-            image_metadata.img_xl_height,
+            painting.medium,
+            painting.dimensions,
+            painting.img_md,
+            painting.img_md_width,
+            painting.img_md_height,
+            painting.img_lg,
+            painting.img_lg_width,
+            painting.img_lg_height,
+            painting.img_xl,
+            painting.img_xl_width,
+            painting.img_xl_height,
         )
         .execute(&app_state.pool)
-        .await;
-
-        if let Err(e) = query_result {
-            Err((StatusCode::INTERNAL_SERVER_ERROR, format!("Database Error: {e}")))
-        } else {
-            let all_items = get_all_paintings_by_category_id(&app_state, &category_id).await?;
-            Ok(all_items)
-        }
+        .await
     } else {
-        Err((StatusCode::BAD_REQUEST, "Image is required".into()))
+        sqlx::query!(
+            r#"
+                UPDATE paintings
+                SET
+                    name = $2,
+                    medium = $3,
+                    dimensions = $4
+                WHERE id = $1
+            "#,
+            id,
+            name,
+            painting.medium,
+            painting.dimensions,
+        )
+        .execute(&app_state.pool)
+        .await
+    };
+
+    if let Err(e) = query_result {
+        return Err((StatusCode::INTERNAL_SERVER_ERROR, format!("Database Error: {e}")));
     }
+
+    let all_items = get_all_paintings_by_category_id(&app_state, &category_id).await?;
+    Ok(all_items)
 }
 
 #[axum::debug_handler]

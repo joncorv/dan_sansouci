@@ -83,4 +83,10 @@ export default defineNuxtConfig({
       { name: "Inter", provider: "google", weights: [300, 400, 600] },
     ],
   },
+
+  icon: {
+    serverBundle: {
+      collections: ["lucide"],
+    },
+  },
 });

@@ -38,6 +38,7 @@ pub struct ImageMetadata {
     pub name: String,
     pub medium: Option<String>,
     pub dimensions: Option<String>,
+    pub description: Option<String>,
 
     pub img_md: String,
     pub img_md_width: i32,
@@ -83,6 +84,7 @@ pub struct CategorySchema {
     pub category_id: Uuid,
     pub idx: i32,
     pub name: String,
+    pub description: Option<String>,
 
     pub img_md: String,
     pub img_md_width: i32,

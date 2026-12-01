@@ -110,6 +110,7 @@ pub async fn patch_category(
     let image_metadata = Arc::new(Mutex::new(ImageMetadata::default()));
     let mut img: Option<DynamicImage> = None;
     let mut name: Option<String> = None;
+    let mut description: Option<String> = None;
     let id: Option<Uuid> = Some(category_id);
 
     {
@@ -134,6 +135,16 @@ pub async fn patch_category(
                 }
                 Err(e) => {
                     return Err((StatusCode::BAD_REQUEST, format!("Multipart form error: {e}")));
+                }
+            },
+            "description" => match field.text().await {
+                Ok(text) => {
+                    if !text.trim().is_empty() {
+                        description = Some(text);
+                    }
+                }
+                Err(e) => {
+                    return Err((StatusCode::BAD_REQUEST, format!("Illegal description field: {e}")));
                 }
             },
             "idx" => {
@@ -189,11 +200,14 @@ pub async fn patch_category(
             Category,
             r#"
                 UPDATE categories
-                SET name = $2
+                SET
+                    name = $2,
+                    description = $3
                 WHERE category_id = $1
             "#,
             id,
             name,
+            description,
         )
         .execute(&app_state.pool)
         .await;
@@ -227,23 +241,25 @@ pub async fn patch_category(
                 UPDATE categories 
                 SET
                     name = $2,
-                    img_md = $3,
-                    img_md_width = $4,
-                    img_md_height = $5,
-                    img_lg = $6,
-                    img_lg_width = $7,
-                    img_lg_height = $8,
-                    img_xl = $9,
-                    img_xl_width = $10,
-                    img_xl_height = $11,
-                    img_vt = $12,
-                    img_vt_width = $13,
-                    img_vt_height = $14
+                    description = $3,
+                    img_md = $4,
+                    img_md_width = $5,
+                    img_md_height = $6,
+                    img_lg = $7,
+                    img_lg_width = $8,
+                    img_lg_height = $9,
+                    img_xl = $10,
+                    img_xl_width = $11,
+                    img_xl_height = $12,
+                    img_vt = $13,
+                    img_vt_width = $14,
+                    img_vt_height = $15
 
                 WHERE category_id = $1
             "#,
             id,
             name,
+            description,
             image_metadata.img_md,
             image_metadata.img_md_width,
             image_metadata.img_md_height,
@@ -351,13 +367,27 @@ pub async fn post_category(
 
         match field_name.as_str() {
             "name" => match field.text().await {
-                Ok(name) => {
-                    let mut lock = image_metadata.lock().await;
-                    lock.name = name;
-                    println!("we have a name: {}", lock.name);
+                Ok(text) => {
+                    if !text.trim().is_empty() {
+                        let mut lock = image_metadata.lock().await;
+                        lock.name = text;
+                        println!("we have a name: {}", lock.name);
+                    }
                 }
                 Err(e) => {
-                    return Err((StatusCode::BAD_REQUEST, format!("Multipart form error: {e}")));
+                    return Err((StatusCode::BAD_REQUEST, "Name is required".into()));
+                }
+            },
+            "description" => match field.text().await {
+                Ok(text) => {
+                    if !text.trim().is_empty() {
+                        let mut lock = image_metadata.lock().await;
+                        lock.description = Some(text);
+                        println!("we have a description: {:?}", lock.description);
+                    }
+                }
+                Err(e) => {
+                    return Err((StatusCode::BAD_REQUEST, format!("Illegal description field: {e}")));
                 }
             },
             "idx" => match field.text().await {
@@ -426,6 +456,7 @@ pub async fn post_category(
                 category_id,
                 idx,
                 name,
+                description,
                 img_md,
                 img_md_width,
                 img_md_height,
@@ -439,12 +470,13 @@ pub async fn post_category(
                 img_vt_width,
                 img_vt_height
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
             ON CONFLICT (category_id)
             DO UPDATE set
                 category_id = EXCLUDED.category_id,
                 idx = EXCLUDED.idx,
                 name = EXCLUDED.name,
+                description = EXCLUDED.description,
                 img_md = EXCLUDED.img_md,
                 img_md_width = EXCLUDED.img_md_width,
                 img_md_height = EXCLUDED.img_md_height,
@@ -461,6 +493,7 @@ pub async fn post_category(
             category.id,
             category.idx,
             category.name,
+            category.description,
             category.img_md,
             category.img_md_width,
             category.img_md_height,

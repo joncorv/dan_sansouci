@@ -23,6 +23,7 @@ export interface Category {
   category_id: string;
   idx: number;
   name: string;
+  description: string | null;
 
   img_md: string;
   img_md_width: number;
