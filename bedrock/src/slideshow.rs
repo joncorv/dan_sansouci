@@ -39,7 +39,7 @@ use crate::image_processing::process_images;
 
 pub fn build_routes_slideshow() -> Router<AppState> {
     Router::new()
-        .route("/slideshow", get(get_slideshow).post(post_slideshow))
+        .route("/slideshow", get(get_all_slideshows).post(post_slideshow))
         .route("/slideshow/{id}", delete(delete_slideshow).patch(patch_slideshow))
         .route("/slideshow-sort", patch(sort_slideshow))
 }
@@ -333,7 +333,9 @@ pub async fn sort_slideshow(State(app_state): State<AppState>, Json(uuids): Json
 }
 
 #[axum::debug_handler]
-pub async fn get_slideshow(State(app_state): State<AppState>) -> Result<(StatusCode, Json<Vec<SlideshowSchema>>), (StatusCode, String)> {
+pub async fn get_all_slideshows(
+    State(app_state): State<AppState>,
+) -> Result<(StatusCode, Json<Vec<SlideshowSchema>>), (StatusCode, String)> {
     let all_items = get_all_slideshows_from_database(&app_state).await?;
     Ok(all_items)
 }

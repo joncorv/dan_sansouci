@@ -52,7 +52,7 @@ pub async fn patch_painting(
 ) -> Result<(StatusCode, Json<Vec<PaintingSchema>>), (StatusCode, String)> {
     let image_metadata = Arc::new(Mutex::new(ImageMetadata::default()));
     let mut img: Option<DynamicImage> = None;
-    let name: Option<String> = None;
+    let mut name: Option<String> = None;
 
     {
         // create new id for patch image path
@@ -68,6 +68,16 @@ pub async fn patch_painting(
         let field_name = field.name().unwrap_or_default().to_string();
 
         match field_name.as_str() {
+            "name" => match field.text().await {
+                Ok(text) => {
+                    if !text.trim().is_empty() {
+                        name = Some(text);
+                    }
+                }
+                Err(e) => {
+                    return Err((StatusCode::BAD_REQUEST, "Name is required".into()));
+                }
+            },
             "idx" => {
                 // for now we are skipping idx. sorting is a separate function.
             }
@@ -105,6 +115,7 @@ pub async fn patch_painting(
         let image_metadata = image_metadata.lock().await;
         println!("image metadata: {image_metadata:?}");
 
+        // Convert img_md data to options
         let (img_md, img_md_width, img_md_height) = if image_metadata.img_md.is_empty() {
             (
                 Some(image_metadata.img_md.clone()),
@@ -323,20 +334,11 @@ pub async fn post_painting(
         }
     }
 
-    let Some(img) = img else {
-        return Err((StatusCode::BAD_REQUEST, "Image is required".into()));
-    };
-
-    // if name.is_none() {
-    //     return Err((StatusCode::BAD_REQUEST, "Name is required".into()));
-    // }
-
-    /////////////////////////////////////////////////////////////
-    ///////////////// PROCESS IMAGES ////////////////////////////
-    /////////////////////////////////////////////////////////////
-    process_images(&app_state, &img, Arc::clone(&image_metadata)).await?;
-
+    if let Some(img) = img
+        && let Some(name) = name
     {
+        process_images(&app_state, &img, Arc::clone(&image_metadata)).await?;
+
         let painting = image_metadata.lock().await;
 
         let query_result = sqlx::query_as!(
@@ -345,6 +347,9 @@ pub async fn post_painting(
                 INSERT INTO paintings (
                     id,
                     category_id,
+                    name,
+                    medium,
+                    dimensions,
                     idx,
                     img_md,
                     img_md_width,
@@ -356,10 +361,13 @@ pub async fn post_painting(
                     img_xl_width,
                     img_xl_height
                 )
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
             "#,
             painting.id,
             &category_id,
+            name,
+            painting.medium,
+            painting.dimensions,
             painting.idx,
             painting.img_md,
             painting.img_md_width,
@@ -380,6 +388,8 @@ pub async fn post_painting(
             let all_items = get_all_paintings_by_category_id(&app_state, &category_id).await?;
             Ok(all_items)
         }
+    } else {
+        Err((StatusCode::BAD_REQUEST, "Name and image are required".into()))
     }
 }
 

@@ -104,12 +104,13 @@ pub async fn sort_categories(State(app_state): State<AppState>, Json(uuids): Jso
 #[axum::debug_handler]
 pub async fn patch_category(
     State(app_state): State<AppState>,
+    Path(category_id): Path<Uuid>,
     mut multipart: Multipart,
 ) -> Result<(StatusCode, Json<Vec<CategorySchema>>), (StatusCode, String)> {
     let image_metadata = Arc::new(Mutex::new(ImageMetadata::default()));
     let mut img: Option<DynamicImage> = None;
     let mut name: Option<String> = None;
-    let mut id: Option<Uuid> = None;
+    let id: Option<Uuid> = Some(category_id);
 
     {
         // create new id for patch image path
@@ -136,26 +137,11 @@ pub async fn patch_category(
                 }
             },
             "idx" => {
-                // for now we are skipping idx. sorting is a separate function.
+                // for now we are silently skipping idx. sorting is a separate function.
             }
 
             "id" => {
-                match field.text().await {
-                    Ok(id_text) => {
-                        match id_text.parse::<Uuid>() {
-                            Ok(id_parsed) => {
-                                // nice we have a fuckin cool and sweet Uuid
-                                id = Some(id_parsed);
-                            }
-                            Err(e) => {
-                                return Err((StatusCode::BAD_REQUEST, format!("illegal id: {e}")));
-                            }
-                        }
-                    }
-                    Err(e) => {
-                        return Err((StatusCode::BAD_REQUEST, format!("Multipart form error: {e}")));
-                    }
-                }
+                return Err((StatusCode::BAD_REQUEST, "ID is allowed only in path query".into()));
             }
 
             "img" => {
