@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                INSERT INTO paintings (\n                    id,\n                    category_id,\n                    name,\n                    medium,\n                    dimensions,\n                    idx,\n                    img_md,\n                    img_md_width,\n                    img_md_height,\n                    img_lg,\n                    img_lg_width,\n                    img_lg_height,\n                    img_xl,\n                    img_xl_width,\n                    img_xl_height\n                )\n                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Int4",
+        "Text",
+        "Int4",
+        "Int4",
+        "Text",
+        "Int4",
+        "Int4",
+        "Text",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fa144188a24360caac24d57c56a1bafbdda44d0296df724724efc2b39959c36c"
+}

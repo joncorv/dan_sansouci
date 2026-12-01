@@ -26,6 +26,7 @@ CREATE TABLE categories (
     category_id UUID PRIMARY KEY,
     idx INTEGER NOT NULL,
     name TEXT NOT NULL,
+    description TEXT,
 
     img_md TEXT NOT NULL,
     img_md_width INTEGER NOT NULL,

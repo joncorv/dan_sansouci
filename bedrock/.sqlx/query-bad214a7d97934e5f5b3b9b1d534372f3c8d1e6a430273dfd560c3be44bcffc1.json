@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE slideshow as old_slides\n            SET\n                idx = new_slides.idx\n            FROM UNNEST($1::uuid[], $2::int[]) AS new_slides(id, idx)\n            WHERE old_slides.id = new_slides.id\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Int4Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bad214a7d97934e5f5b3b9b1d534372f3c8d1e6a430273dfd560c3be44bcffc1"
+}

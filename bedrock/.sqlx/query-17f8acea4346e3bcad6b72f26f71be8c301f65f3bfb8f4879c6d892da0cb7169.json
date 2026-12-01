@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT * FROM slideshow",
+  "query": "SELECT * FROM slideshow ORDER BY idx",
   "describe": {
     "columns": [
       {
@@ -178,5 +178,5 @@
       false
     ]
   },
-  "hash": "a6e72bb8edf395cd0cfdc2edb7c0263029802ed501bfe66ec9f19010c6f5cc5a"
+  "hash": "17f8acea4346e3bcad6b72f26f71be8c301f65f3bfb8f4879c6d892da0cb7169"
 }

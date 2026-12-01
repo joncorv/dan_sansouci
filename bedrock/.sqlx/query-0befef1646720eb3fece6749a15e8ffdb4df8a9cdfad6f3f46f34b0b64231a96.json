@@ -1,0 +1,27 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                INSERT INTO slideshow (\n                    id,\n                    idx,\n                    img_md,\n                    img_md_width,\n                    img_md_height,\n                    img_lg,\n                    img_lg_width,\n                    img_lg_height,\n                    img_xl,\n                    img_xl_width,\n                    img_xl_height,\n                    img_vt,\n                    img_vt_width,\n                    img_vt_height\n                )\n                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Text",
+        "Int4",
+        "Int4",
+        "Text",
+        "Int4",
+        "Int4",
+        "Text",
+        "Int4",
+        "Int4",
+        "Text",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0befef1646720eb3fece6749a15e8ffdb4df8a9cdfad6f3f46f34b0b64231a96"
+}
