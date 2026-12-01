@@ -11,4 +11,5 @@
     "binding": "ASSETS",
     "directory": "./.output/public/",
   },
+  "previews": {},
 }
