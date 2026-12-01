@@ -13,7 +13,7 @@ mod categories;
 mod cloud_storage;
 mod datatypes;
 mod paintings;
-// mod dummy_data;
+mod dummy_data;
 mod image_processing;
 mod logging;
 mod slideshow;
@@ -28,7 +28,6 @@ pub struct AppState {
 #[tokio::main]
 async fn main() {
     dotenvy::dotenv().ok();
-    // dummy_data::parse_args_create_dummy_data().await.unwrap();
 
     let db_connection_string = std::env::var("DATABASE_URL").unwrap();
     let tcp_addr_string = std::env::var("TCP_ADDR").unwrap();
@@ -52,6 +51,11 @@ async fn main() {
         s3_client,
         s3_bucket_name,
     };
+
+    if std::env::args().any(|arg| arg == "--dummy") {
+        dummy_data::seed(&app_state).await.expect("failed to seed dummy data");
+        return;
+    }
 
     let app = Router::new()
         .merge(slideshow::build_routes_slideshow())
