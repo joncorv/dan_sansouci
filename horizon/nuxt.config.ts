@@ -23,11 +23,11 @@ export default defineNuxtConfig({
     // swr: serve cached render, refresh in background after N seconds
     // prerender: rendered once at build time and served as a static file
     routeRules: {
-      "/": { swr: 600 },
-      "/categories": { swr: 600 },
-      "/paintings/**": { swr: 600 },
+      // "/": { swr: 600 },
+      // "/categories": { swr: 600 },
+      // "/paintings/**": { swr: 600 },
       "/about": { prerender: true },
-      "/contact": { swr: 3600 },
+      // "/contact": { swr: 3600 },
     },
   },
 
