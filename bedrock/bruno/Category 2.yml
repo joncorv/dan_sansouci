@@ -5,7 +5,7 @@ info:
 
 http:
   method: DELETE
-  url: "{{base_url}}/category/8d68c163-bc79-4fbc-a2a0-bc7427f503e7"
+  url: "{{base_url}}/category/b35660b1-e83a-4c69-8bcf-ac9c66caf04b"
   params:
     - name: category_id
       value: a9f9ebee-a610-48c4-b71b-daf05e792f05

@@ -15,7 +15,7 @@ http:
       - name: img
         type: file
         value:
-          - \\wsl.localhost\FedoraLinux-43\home\joncorv\Documents\dan_sansouci_cdn\day-of-the-dead\day-of-the-dead-0012.jpg
+          - \\wsl.localhost\FedoraLinux-43\home\joncorv\Documents\dan_sansouci_cdn\figurative-portraits\figurative-portraits-0015.jpg
         contentType: image/jpeg
       - name: balls
         type: text
