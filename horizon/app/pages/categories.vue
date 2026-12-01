@@ -7,13 +7,13 @@ useSeoMeta({
 
 const { apiBase } = useRuntimeConfig().public;
 
-const { data: categories } = await useFetch<Category[]>("/categories", {
+const { data: categories } = await useFetch<Category[]>("/category", {
   baseURL: apiBase,
   default: () => [],
 });
 
-const hoveredCategory = ref<number | null>(null);
-const focusedCategory = ref<number | null>(null);
+const hoveredCategory = ref<string | null>(null);
+const focusedCategory = ref<string | null>(null);
 const activeCategory = computed(
   () => hoveredCategory.value ?? focusedCategory.value,
 );

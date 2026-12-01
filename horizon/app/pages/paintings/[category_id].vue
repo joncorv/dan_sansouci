@@ -1,14 +1,10 @@
 <script setup lang="ts">
-definePageMeta({
-  validate: (route) => /^\d+$/.test(String(route.params.category_id)),
-});
-
 const route = useRoute();
-const categoryId = computed(() => Number(route.params.category_id));
+const categoryId = computed(() => String(route.params.category_id));
 const { apiBase } = useRuntimeConfig().public;
 
 const [{ data: categories }, { data: paintings }] = await Promise.all([
-  useFetch<Category[]>("/categories", {
+  useFetch<Category[]>("/category", {
     baseURL: apiBase,
     default: () => [],
   }),
@@ -159,7 +155,7 @@ watch(selectedIndex, (index) => {
       v-model:open="isOpen"
       fullscreen
       :title="selected?.name"
-      :description="selected?.medium"
+      :description="selected?.medium ?? undefined"
       :ui="{ content: 'painting-lightbox' }"
     >
       <template #content="{ close }">
