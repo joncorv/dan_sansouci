@@ -1,6 +1,6 @@
 use aws_sdk_s3 as s3;
-use aws_sdk_s3::primitives::ByteStream;
 use aws_sdk_s3::error::DisplayErrorContext;
+use aws_sdk_s3::primitives::ByteStream;
 use axum::Json;
 use axum::Router;
 use axum::extract::Multipart;
@@ -47,11 +47,17 @@ pub async fn process_images(
 
     let (w, h) = (img.width(), img.height());
 
+    let image_type;
+    {
+        let lock = image_metadata.lock().await;
+        image_type = lock.image_type;
+    }
+
     // will we transcode each size?
-    let (md_is_needed, lg_is_needed, xl_is_needed, vt_is_needed) = sizes_needed(Category, w, h);
+    let (md_is_needed, lg_is_needed, xl_is_needed, vt_is_needed) = sizes_needed(image_type, w, h);
 
     // will we resize each size?
-    let (md_resize_is_needed, lg_resize_is_needed, xl_resize_is_needed) = re_sizes_needed(Category, w);
+    let (md_resize_is_needed, lg_resize_is_needed, xl_resize_is_needed) = re_sizes_needed(image_type, w);
 
     // run some tasks that require reading the Mutex
     {
@@ -337,7 +343,10 @@ async fn upload_object(
             .send()
             .await
         {
-            return Err((StatusCode::INTERNAL_SERVER_ERROR, format!("S3 upload error: {}", DisplayErrorContext(&e))));
+            return Err((
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("S3 upload error: {}", DisplayErrorContext(&e)),
+            ));
         }
 
         println!("Uploadedto {}/{}", bucket, key);
@@ -353,16 +362,21 @@ pub fn sizes_needed(image_type: ImageType, w: u32, h: u32) -> (bool, bool, bool,
             let lg_is_needed = w > 700;
             let xl_is_needed = w > 1600;
             let vt_is_needed = true;
-
             (md_is_needed, lg_is_needed, xl_is_needed, vt_is_needed)
         }
         Painting => {
-            //
-            (false, false, false, false)
+            let md_is_needed = true;
+            let lg_is_needed = w > 700;
+            let xl_is_needed = w > 1600;
+            let vt_is_needed = false;
+            (md_is_needed, lg_is_needed, xl_is_needed, vt_is_needed)
         }
         Slideshow => {
-            //
-            (false, false, false, false)
+            let md_is_needed = true;
+            let lg_is_needed = w > 700;
+            let xl_is_needed = w > 1600;
+            let vt_is_needed = true;
+            (md_is_needed, lg_is_needed, xl_is_needed, vt_is_needed)
         }
     }
 }
@@ -374,16 +388,20 @@ pub fn re_sizes_needed(image_type: ImageType, w: u32) -> (bool, bool, bool) {
             let md_resize_is_needed = w > 700;
             let lg_resize_is_needed = w > 1600;
             let xl_resize_is_needed = w > 2500;
-
             (md_resize_is_needed, lg_resize_is_needed, xl_resize_is_needed)
         }
         Painting => {
-            //
-            (false, false, false)
+            // the logic here is wrong
+            let md_resize_is_needed = w > 700;
+            let lg_resize_is_needed = w > 1600;
+            let xl_resize_is_needed = w > 2500;
+            (md_resize_is_needed, lg_resize_is_needed, xl_resize_is_needed)
         }
         Slideshow => {
-            //
-            (false, false, false)
+            let md_resize_is_needed = w > 700;
+            let lg_resize_is_needed = w > 1600;
+            let xl_resize_is_needed = w > 2500;
+            (md_resize_is_needed, lg_resize_is_needed, xl_resize_is_needed)
         }
     }
 }

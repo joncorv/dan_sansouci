@@ -49,8 +49,8 @@ CREATE TABLE paintings (
     category_id UUID NOT NULL REFERENCES categories(category_id) ON DELETE CASCADE,
     idx INTEGER NOT NULL,
     name TEXT NOT NULL,
-    medium TEXT NOT NULL,
-    dimensions TEXT NOT NULL,
+    medium TEXT,
+    dimensions TEXT,
 
     img_md TEXT NOT NULL,
     img_md_width INTEGER NOT NULL,

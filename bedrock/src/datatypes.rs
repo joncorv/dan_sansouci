@@ -21,7 +21,7 @@ pub enum Size {
     Vt,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Copy, Clone)]
 pub enum ImageType {
     #[default]
     Category,
