@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                UPDATE categories\n                SET\n                    name = $2,\n                    description = $3\n                WHERE category_id = $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "eebfacd0ff0c036d766bef37b8d95a39eeb2adff5eecd5b73df4a909a553ba3c"
+}
