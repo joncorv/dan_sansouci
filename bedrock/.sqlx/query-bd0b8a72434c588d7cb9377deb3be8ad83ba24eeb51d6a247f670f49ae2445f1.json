@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE categories as old_cats\n            SET\n                idx = new_cats.idx\n            FROM UNNEST($1::uuid[], $2::int[]) AS new_cats(category_id, idx)\n            WHERE old_cats.category_id = new_cats.category_id\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Int4Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bd0b8a72434c588d7cb9377deb3be8ad83ba24eeb51d6a247f670f49ae2445f1"
+}

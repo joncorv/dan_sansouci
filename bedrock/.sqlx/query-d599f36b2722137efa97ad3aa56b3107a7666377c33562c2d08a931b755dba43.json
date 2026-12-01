@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE paintings as old_paints\n            SET\n                idx = new_paints.idx\n            FROM UNNEST($1::uuid[], $2::int[]) AS new_paints(id, idx)\n            WHERE old_paints.id = new_paints.id\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Int4Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d599f36b2722137efa97ad3aa56b3107a7666377c33562c2d08a931b755dba43"
+}

@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                UPDATE paintings\n                SET\n                    name = $2,\n                    medium = $3,\n                    dimensions = $4,\n                    img_md = $5,\n                    img_md_width = $6,\n                    img_md_height = $7,\n                    img_lg = $8,\n                    img_lg_width = $9,\n                    img_lg_height = $10,\n                    img_xl = $11,\n                    img_xl_width = $12,\n                    img_xl_height = $13\n                WHERE id = $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Int4",
+        "Int4",
+        "Text",
+        "Int4",
+        "Int4",
+        "Text",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "71d88f22daa6143053b50e8dd4d5046afc589b8c0a1a2556c574b9ea11e29f7a"
+}

@@ -1,0 +1,38 @@
+info:
+  name: Category
+  type: http
+  seq: 3
+
+http:
+  method: PATCH
+  url: "{{base_url}}/category"
+  body:
+    type: multipart-form
+    data:
+      - name: id
+        type: text
+        value: b35660b1-e83a-4c69-8bcf-ac9c66caf04b
+      - name: name
+        type: text
+        value: New patched Name
+      - name: img
+        type: file
+        value:
+          - \\wsl.localhost\FedoraLinux-43\home\joncorv\Documents\dan_sansouci_cdn\figurative-portraits\figurative-portraits-0002.jpg
+        contentType: image/jpeg
+      - name: balls
+        type: text
+        value: shit
+        disabled: true
+      - name: idx
+        type: text
+        value: "2"
+        disabled: true
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

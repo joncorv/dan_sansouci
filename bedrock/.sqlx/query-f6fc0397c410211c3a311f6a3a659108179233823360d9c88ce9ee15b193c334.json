@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                UPDATE slideshow \n                SET\n                    img_md = $2,\n                    img_md_width = $3,\n                    img_md_height = $4,\n                    img_lg = $5,\n                    img_lg_width = $6,\n                    img_lg_height = $7,\n                    img_xl = $8,\n                    img_xl_width = $9,\n                    img_xl_height = $10,\n                    img_vt = $11,\n                    img_vt_width = $12,\n                    img_vt_height = $13\n\n                WHERE id = $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Int4",
+        "Int4",
+        "Text",
+        "Int4",
+        "Int4",
+        "Text",
+        "Int4",
+        "Int4",
+        "Text",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f6fc0397c410211c3a311f6a3a659108179233823360d9c88ce9ee15b193c334"
+}

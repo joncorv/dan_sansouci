@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                UPDATE categories \n                SET\n                    name = $2,\n                    description = $3,\n                    img_md = $4,\n                    img_md_width = $5,\n                    img_md_height = $6,\n                    img_lg = $7,\n                    img_lg_width = $8,\n                    img_lg_height = $9,\n                    img_xl = $10,\n                    img_xl_width = $11,\n                    img_xl_height = $12,\n                    img_vt = $13,\n                    img_vt_width = $14,\n                    img_vt_height = $15\n\n                WHERE category_id = $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Int4",
+        "Int4",
+        "Text",
+        "Int4",
+        "Int4",
+        "Text",
+        "Int4",
+        "Int4",
+        "Text",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "506da0c34bb03e988b7f49c4ebaf6fd20780c8e4e40b81c9c221647de8385157"
+}

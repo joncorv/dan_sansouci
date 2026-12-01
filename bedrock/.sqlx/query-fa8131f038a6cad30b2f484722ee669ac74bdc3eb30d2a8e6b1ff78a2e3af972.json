@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO categories (\n                category_id,\n                idx,\n                name,\n                description,\n                img_md,\n                img_md_width,\n                img_md_height,\n                img_lg,\n                img_lg_width,\n                img_lg_height,\n                img_xl,\n                img_xl_width,\n                img_xl_height,\n                img_vt,\n                img_vt_width,\n                img_vt_height\n            )\n            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)\n            ON CONFLICT (category_id)\n            DO UPDATE set\n                category_id = EXCLUDED.category_id,\n                idx = EXCLUDED.idx,\n                name = EXCLUDED.name,\n                description = EXCLUDED.description,\n                img_md = EXCLUDED.img_md,\n                img_md_width = EXCLUDED.img_md_width,\n                img_md_height = EXCLUDED.img_md_height,\n                img_lg = EXCLUDED.img_lg,\n                img_lg_width = EXCLUDED.img_lg_width,\n                img_lg_height = EXCLUDED.img_lg_height,\n                img_xl = EXCLUDED.img_xl,\n                img_xl_width = EXCLUDED.img_xl_width,\n                img_xl_height = EXCLUDED.img_xl_height,\n                img_vt = EXCLUDED.img_vt,\n                img_vt_width = EXCLUDED.img_vt_width,\n                img_vt_height = EXCLUDED.img_vt_height\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Text",
+        "Text",
+        "Text",
+        "Int4",
+        "Int4",
+        "Text",
+        "Int4",
+        "Int4",
+        "Text",
+        "Int4",
+        "Int4",
+        "Text",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fa8131f038a6cad30b2f484722ee669ac74bdc3eb30d2a8e6b1ff78a2e3af972"
+}

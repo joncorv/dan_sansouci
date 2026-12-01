@@ -4,15 +4,15 @@
 @theme static {
   --font-sans: 'Public Sans', sans-serif;
 
-  --color-green-50: #EFFDF5;
-  --color-green-100: #D9FBE8;
-  --color-green-200: #B3F5D1;
-  --color-green-300: #75EDAE;
-  --color-green-400: #00DC82;
-  --color-green-500: #00C16A;
-  --color-green-600: #00A155;
-  --color-green-700: #007F45;
-  --color-green-800: #016538;
-  --color-green-900: #0A5331;
-  --color-green-950: #052E16;
+  --color-gold-50: #faf6ee;
+  --color-gold-100: #f2e9d6;
+  --color-gold-200: #e6d4b0;
+  --color-gold-300: #d8bf8c;
+  --color-gold-400: #c8a96e;
+  --color-gold-500: #8a6535;
+  --color-gold-600: #75552c;
+  --color-gold-700: #5f4524;
+  --color-gold-800: #4a361d;
+  --color-gold-900: #3a2b18;
+  --color-gold-950: #21180d;
 }

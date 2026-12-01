@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                UPDATE paintings\n                SET\n                    name = $2,\n                    medium = $3,\n                    dimensions = $4\n                WHERE id = $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "54ec4d3238b5147e35693ba5d8735541a96a194854572806bd7171e141665107"
+}

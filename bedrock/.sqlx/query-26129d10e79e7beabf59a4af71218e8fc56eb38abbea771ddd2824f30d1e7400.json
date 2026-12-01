@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                INSERT INTO categories (\n                    category_id,\n                    idx,\n                    name,\n                    img_md,\n                    img_md_width,\n                    img_md_height,\n                    img_lg,\n                    img_lg_width,\n                    img_lg_height,\n                    img_xl,\n                    img_xl_width,\n                    img_xl_height,\n                    img_vt,\n                    img_vt_width,\n                    img_vt_height\n                )\n                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Text",
+        "Text",
+        "Int4",
+        "Int4",
+        "Text",
+        "Int4",
+        "Int4",
+        "Text",
+        "Int4",
+        "Int4",
+        "Text",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "26129d10e79e7beabf59a4af71218e8fc56eb38abbea771ddd2824f30d1e7400"
+}

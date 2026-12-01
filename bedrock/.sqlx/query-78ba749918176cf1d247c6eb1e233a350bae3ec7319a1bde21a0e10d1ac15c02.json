@@ -1,12 +1,12 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            INSERT INTO categories (\n                category_id,\n                idx,\n                name,\n                img_md,\n                img_md_width,\n                img_md_height,\n                img_lg,\n                img_lg_width,\n                img_lg_height,\n                img_xl,\n                img_xl_width,\n                img_xl_height,\n                img_vt,\n                img_vt_width,\n                img_vt_height\n            )\n            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)\n            ON CONFLICT (category_id)\n            DO UPDATE set\n                category_id = EXCLUDED.category_id,\n                idx = EXCLUDED.idx,\n                name = EXCLUDED.name,\n                img_md = EXCLUDED.img_md,\n                img_md_width = EXCLUDED.img_md_width,\n                img_md_height = EXCLUDED.img_md_height,\n                img_lg = EXCLUDED.img_lg,\n                img_lg_width = EXCLUDED.img_lg_width,\n                img_lg_height = EXCLUDED.img_lg_height,\n                img_xl = EXCLUDED.img_xl,\n                img_xl_width = EXCLUDED.img_xl_width,\n                img_xl_height = EXCLUDED.img_xl_height,\n                img_vt = EXCLUDED.img_vt,\n                img_vt_width = EXCLUDED.img_vt_width,\n                img_vt_height = EXCLUDED.img_vt_height\n            RETURNING\n                category_id,\n                idx,\n                name,\n                img_md,\n                img_md_width,\n                img_md_height,\n                img_lg,\n                img_lg_width,\n                img_lg_height,\n                img_xl,\n                img_xl_width,\n                img_xl_height,\n                img_vt,\n                img_vt_width,\n                img_vt_height\n            ",
+  "query": "SELECT * FROM categories ORDER BY idx",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
         "name": "category_id",
-        "type_info": "Int4",
+        "type_info": "Uuid",
         "origin": {
           "Table": {
             "table": "categories",
@@ -38,6 +38,17 @@
       },
       {
         "ordinal": 3,
+        "name": "description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "categories",
+            "name": "description"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
         "name": "img_md",
         "type_info": "Text",
         "origin": {
@@ -48,7 +59,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "img_md_width",
         "type_info": "Int4",
         "origin": {
@@ -59,7 +70,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "img_md_height",
         "type_info": "Int4",
         "origin": {
@@ -70,7 +81,7 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "img_lg",
         "type_info": "Text",
         "origin": {
@@ -81,7 +92,7 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "img_lg_width",
         "type_info": "Int4",
         "origin": {
@@ -92,7 +103,7 @@
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "img_lg_height",
         "type_info": "Int4",
         "origin": {
@@ -103,7 +114,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "img_xl",
         "type_info": "Text",
         "origin": {
@@ -114,7 +125,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "img_xl_width",
         "type_info": "Int4",
         "origin": {
@@ -125,7 +136,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 12,
         "name": "img_xl_height",
         "type_info": "Int4",
         "origin": {
@@ -136,7 +147,7 @@
         }
       },
       {
-        "ordinal": 12,
+        "ordinal": 13,
         "name": "img_vt",
         "type_info": "Text",
         "origin": {
@@ -147,7 +158,7 @@
         }
       },
       {
-        "ordinal": 13,
+        "ordinal": 14,
         "name": "img_vt_width",
         "type_info": "Int4",
         "origin": {
@@ -158,7 +169,7 @@
         }
       },
       {
-        "ordinal": 14,
+        "ordinal": 15,
         "name": "img_vt_height",
         "type_info": "Int4",
         "origin": {
@@ -170,28 +181,13 @@
       }
     ],
     "parameters": {
-      "Left": [
-        "Int4",
-        "Int4",
-        "Text",
-        "Text",
-        "Int4",
-        "Int4",
-        "Text",
-        "Int4",
-        "Int4",
-        "Text",
-        "Int4",
-        "Int4",
-        "Text",
-        "Int4",
-        "Int4"
-      ]
+      "Left": []
     },
     "nullable": [
       false,
       false,
       false,
+      true,
       false,
       false,
       false,
@@ -201,10 +197,10 @@
       true,
       true,
       true,
-      true,
-      true,
-      true
+      false,
+      false,
+      false
     ]
   },
-  "hash": "294f73d7e3b9717ea68cc175d261eda90ca618c5670b661a9063de77d5ed4d19"
+  "hash": "78ba749918176cf1d247c6eb1e233a350bae3ec7319a1bde21a0e10d1ac15c02"
 }

@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM slideshow",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "092b1ce15b0de4646706d4182129fdb66daf413aa8c1ff5a1cec0dccd2d799e7"
+}

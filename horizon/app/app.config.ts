@@ -1,8 +1,8 @@
 export default defineAppConfig({
   ui: {
     colors: {
-      primary: "green",
-      neutral: "slate",
+      primary: "gold",
+      neutral: "stone",
     },
     icon: {
       mode: "css",

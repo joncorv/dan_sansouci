@@ -1,36 +1,40 @@
-#![allow(dead_code, unused_imports)]
+#![allow(dead_code, unused_imports, unused_variables)]
 use aws_sdk_s3 as s3;
 use axum::Router;
+use axum::extract::DefaultBodyLimit;
 use sqlx::Pool;
 use sqlx::Postgres;
 use sqlx::postgres::PgPoolOptions;
 use std::time::Duration;
 use tower_http::cors::{Any, CorsLayer};
 
-mod basic_nav;
+// mod basic_nav;
+mod categories;
 mod cloud_storage;
-mod dashboard;
 mod datatypes;
+mod paintings;
 mod dummy_data;
+mod image_processing;
 mod logging;
+mod slideshow;
 
 #[derive(Debug, Clone)]
 pub struct AppState {
     pool: Pool<Postgres>,
     s3_client: s3::Client,
+    s3_bucket_name: String,
 }
 
 #[tokio::main]
 async fn main() {
     dotenvy::dotenv().ok();
-    dummy_data::parse_args_create_dummy_data().await.unwrap();
 
     let db_connection_string = std::env::var("DATABASE_URL").unwrap();
     let tcp_addr_string = std::env::var("TCP_ADDR").unwrap();
 
     logging::create_tracing();
 
-    let cors = CorsLayer::new().allow_methods(Any).allow_origin(Any);
+    let cors = CorsLayer::new().allow_methods(Any).allow_origin(Any).allow_headers(Any);
 
     let pool = PgPoolOptions::new()
         .max_connections(5)
@@ -40,14 +44,26 @@ async fn main() {
         .expect("can't connect to database");
 
     let s3_client = cloud_storage::new().await.unwrap();
+    let s3_bucket_name = std::env::var("S3_BUCKET_NAME").expect("env var not found: s3 bucket name");
 
-    let app_state = AppState { pool, s3_client };
+    let app_state = AppState {
+        pool,
+        s3_client,
+        s3_bucket_name,
+    };
+
+    if std::env::args().any(|arg| arg == "--dummy") {
+        dummy_data::seed(&app_state).await.expect("failed to seed dummy data");
+        return;
+    }
 
     let app = Router::new()
-        .merge(basic_nav::build_routes_basic_nav())
-        .merge(dashboard::build_routes_dashboard())
+        .merge(slideshow::build_routes_slideshow())
+        .merge(paintings::build_routes_paintings())
+        .merge(categories::build_routes_categories())
         .layer(cors)
         .layer(logging::create_trace_layer())
+        .layer(DefaultBodyLimit::max(10_000_000))
         .with_state(app_state);
 
     let listener = tokio::net::TcpListener::bind(&tcp_addr_string).await.unwrap();

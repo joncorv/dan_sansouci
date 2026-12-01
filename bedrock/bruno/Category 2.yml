@@ -1,0 +1,21 @@
+info:
+  name: Category
+  type: http
+  seq: 4
+
+http:
+  method: DELETE
+  url: "{{base_url}}/category/b35660b1-e83a-4c69-8bcf-ac9c66caf04b"
+  params:
+    - name: category_id
+      value: a9f9ebee-a610-48c4-b71b-daf05e792f05
+      type: query
+      disabled: true
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

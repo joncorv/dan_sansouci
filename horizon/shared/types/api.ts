@@ -20,9 +20,10 @@ export interface Slideshow {
 }
 
 export interface Category {
-  category_id: number;
+  category_id: string;
   idx: number;
   name: string;
+  description: string | null;
 
   img_md: string;
   img_md_width: number;
@@ -36,18 +37,18 @@ export interface Category {
   img_xl_width: number | null;
   img_xl_height: number | null;
 
-  img_vt: string | null;
-  img_vt_width: number | null;
-  img_vt_height: number | null;
+  img_vt: string;
+  img_vt_width: number;
+  img_vt_height: number;
 }
 
 export interface Painting {
   id: string;
-  category_id: number;
+  category_id: string;
   idx: number;
   name: string;
-  medium: string;
-  dimensions: string;
+  medium: string | null;
+  dimensions: string | null;
 
   img_md: string;
   img_md_width: number;
