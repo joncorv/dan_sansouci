@@ -26,13 +26,9 @@ if (!category.value) {
   });
 }
 
-// TODO: replace with a description column on the categories table
-const description =
-  "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.";
-
 useSeoMeta({
   title: () => `${category.value?.name} | Dan San Souci`,
-  description,
+  description: () => category.value?.description ?? undefined,
 });
 
 const selectedIndex = ref<number | null>(null);
@@ -109,8 +105,8 @@ watch(selectedIndex, (index) => {
       <h1 id="gallery-title" class="gallery__title">
         {{ category?.name }}
       </h1>
-      <p class="gallery__description">
-        {{ description }}
+      <p v-if="category?.description" class="gallery__description">
+        {{ category.description }}
       </p>
     </header>
 
