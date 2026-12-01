@@ -78,6 +78,28 @@ pub async fn patch_painting(
                     return Err((StatusCode::BAD_REQUEST, "Name is required".into()));
                 }
             },
+            "medium" => match field.text().await {
+                Ok(text) => {
+                    if !text.trim().is_empty() {
+                        let mut lock = image_metadata.lock().await;
+                        lock.medium = Some(text)
+                    }
+                }
+                Err(e) => {
+                    return Err((StatusCode::BAD_REQUEST, "Name is required".into()));
+                }
+            },
+            "dimensions" => match field.text().await {
+                Ok(text) => {
+                    if !text.trim().is_empty() {
+                        let mut lock = image_metadata.lock().await;
+                        lock.dimensions = Some(text)
+                    }
+                }
+                Err(e) => {
+                    return Err((StatusCode::BAD_REQUEST, "Name is required".into()));
+                }
+            },
             "idx" => {
                 // for now we are skipping idx. sorting is a separate function.
             }
