@@ -40,23 +40,184 @@ use crate::image_processing::process_images;
 pub fn build_routes_paintings() -> Router<AppState> {
     Router::new()
         .route("/paintings/{category_id}", get(get_paintings_by_category_id).post(post_painting))
-        .route("/painting/{id}", patch(patch_painting).delete(delete_painting))
-        .route("/sort-paintings", patch(sort_paintings))
+        .route("/painting/{category_id}/{id}", patch(patch_painting).delete(delete_painting))
+        .route("/paintings-sort/{category_id}", patch(sort_paintings))
 }
 
 #[axum::debug_handler]
-pub async fn delete_painting(State(app_state): State<AppState>) -> impl IntoResponse {
-    (StatusCode::OK, String::from("WIP --- user deletes a painting"))
+pub async fn patch_painting(
+    State(app_state): State<AppState>,
+    Path((category_id, id)): Path<(Uuid, Uuid)>,
+    mut multipart: Multipart,
+) -> Result<(StatusCode, Json<Vec<PaintingSchema>>), (StatusCode, String)> {
+    let image_metadata = Arc::new(Mutex::new(ImageMetadata::default()));
+    let mut img: Option<DynamicImage> = None;
+    let name: Option<String> = None;
+
+    {
+        // create new id for patch image path
+        let mut lock = image_metadata.lock().await;
+        lock.id = uuid::Uuid::new_v4();
+    }
+
+    while let Some(field) = multipart
+        .next_field()
+        .await
+        .map_err(|e| (StatusCode::BAD_REQUEST, format!("Multipart form error: {e}")))?
+    {
+        let field_name = field.name().unwrap_or_default().to_string();
+
+        match field_name.as_str() {
+            "idx" => {
+                // for now we are skipping idx. sorting is a separate function.
+            }
+            "img" => {
+                let bytes = field.bytes().await;
+                println!("we have an image attached to the form");
+                match bytes {
+                    Ok(bytes) => match image::load_from_memory(&bytes) {
+                        Ok(img_good) => {
+                            println!("hey this image works");
+
+                            img = Some(img_good);
+                        }
+                        Err(e) => {
+                            return Err((StatusCode::BAD_REQUEST, format!("image processing error: {e}")));
+                        }
+                    },
+                    Err(e) => {
+                        return Err((StatusCode::BAD_REQUEST, format!("Image file error: {e}")));
+                    }
+                }
+            }
+            _ => {
+                return Err((StatusCode::BAD_REQUEST, "Client using illegal fields".into()));
+            }
+        }
+    }
+
+    /////////////////////////////////////////////////////////////
+    ///////////////// PROCESS IMAGES ////////////////////////////
+    /////////////////////////////////////////////////////////////
+    if let Some(img) = img {
+        process_images(&app_state, &img, Arc::clone(&image_metadata)).await?;
+
+        let image_metadata = image_metadata.lock().await;
+        println!("image metadata: {image_metadata:?}");
+
+        let (img_md, img_md_width, img_md_height) = if image_metadata.img_md.is_empty() {
+            (
+                Some(image_metadata.img_md.clone()),
+                Some(image_metadata.img_md_width),
+                Some(image_metadata.img_md_height),
+            )
+        } else {
+            (None, None, None)
+        };
+
+        let query_result = sqlx::query_as!(
+            PaintingSchema,
+            r#"
+                UPDATE paintings 
+                SET
+                    name            = COALESCE($2, name),
+                    medium          = COALESCE($3, medium),
+                    dimensions      = COALESCE($4, dimensions),
+                    img_md          = COALESCE($5, img_md),
+                    img_md_width    = COALESCE($6, img_md_width),
+                    img_md_height   = COALESCE($7, img_md_height),
+                    img_lg          = COALESCE($8, img_lg),
+                    img_lg_width    = COALESCE($9, img_lg_width),
+                    img_lg_height   = COALESCE($10, img_lg_height),
+                    img_xl          = COALESCE($11, img_xl),
+                    img_xl_width    = COALESCE($12, img_xl_width),
+                    img_xl_height   = COALESCE($13, img_xl_height)
+
+                WHERE id = $1
+            "#,
+            &id,
+            name,
+            image_metadata.medium,
+            image_metadata.dimensions,
+            img_md,
+            img_md_width,
+            img_md_height,
+            image_metadata.img_lg,
+            image_metadata.img_lg_width,
+            image_metadata.img_lg_height,
+            image_metadata.img_xl,
+            image_metadata.img_xl_width,
+            image_metadata.img_xl_height,
+        )
+        .execute(&app_state.pool)
+        .await;
+
+        if let Err(e) = query_result {
+            Err((StatusCode::INTERNAL_SERVER_ERROR, format!("Database Error: {e}")))
+        } else {
+            let all_items = get_all_paintings_by_category_id(&app_state, &category_id).await?;
+            Ok(all_items)
+        }
+    } else {
+        Err((StatusCode::BAD_REQUEST, "Image is required".into()))
+    }
 }
 
 #[axum::debug_handler]
-pub async fn sort_paintings(State(app_state): State<AppState>) -> impl IntoResponse {
-    (StatusCode::OK, String::from("WIP -- User sorts paintings"))
+pub async fn delete_painting(
+    State(app_state): State<AppState>,
+    Path((category_id, id)): Path<(Uuid, Uuid)>,
+) -> Result<(StatusCode, Json<Vec<PaintingSchema>>), (StatusCode, String)> {
+    let query_result = sqlx::query_as!(
+        PaintingSchema,
+        r#"
+            DELETE FROM paintings
+            WHERE id = $1
+        "#,
+        id,
+    )
+    .execute(&app_state.pool)
+    .await;
+
+    if let Err(e) = query_result {
+        Err((StatusCode::INTERNAL_SERVER_ERROR, format!("Database Error: {e}")))
+    } else {
+        let all_items = get_all_paintings_by_category_id(&app_state, &category_id).await?;
+        Ok(all_items)
+    }
 }
 
 #[axum::debug_handler]
-pub async fn patch_painting(State(app_state): State<AppState>) -> impl IntoResponse {
-    (StatusCode::OK, String::from("WIP -- user updates a single painting item"))
+pub async fn sort_paintings(
+    State(app_state): State<AppState>,
+    Path(category_id): Path<Uuid>,
+    Json(uuids): Json<Vec<Uuid>>,
+) -> impl IntoResponse {
+    if uuids.is_empty() {
+        return Err((StatusCode::BAD_REQUEST, String::from("Empty array")));
+    }
+    let indexes: Vec<i32> = (0..uuids.len()).map(|num| num as i32).collect();
+    let sort_result = sqlx::query_as!(
+        PaintingSchema,
+        r#"
+            UPDATE paintings as old_paints
+            SET
+                idx = new_paints.idx
+            FROM UNNEST($1::uuid[], $2::int[]) AS new_paints(id, idx)
+            WHERE old_paints.id = new_paints.id
+        "#,
+        &uuids,
+        &indexes
+    )
+    .execute(&app_state.pool)
+    .await;
+
+    if let Err(e) = sort_result {
+        return Err((StatusCode::INTERNAL_SERVER_ERROR, e.to_string()));
+    }
+
+    let all_items = get_all_paintings_by_category_id(&app_state, &category_id).await?;
+    Ok(all_items)
 }
 
 #[axum::debug_handler]
@@ -92,15 +253,15 @@ pub async fn post_painting(
                     }
                 }
                 Err(e) => {
-                    return Err((StatusCode::BAD_REQUEST, format!("Painting name is required")));
+                    return Err((StatusCode::BAD_REQUEST, "Name is required".into()));
                 }
             },
             "idx" => match field.text().await {
                 Ok(idx_text) => match idx_text.parse::<i32>() {
                     Ok(idx) => {
+                        println!("we have an index: {}", idx);
                         let mut lock = image_metadata.lock().await;
                         lock.idx = idx;
-                        println!("we have an index: {}", idx);
                     }
                     Err(e) => {
                         return Err((StatusCode::BAD_REQUEST, format!("illegal idx value: {e}")));
@@ -165,6 +326,10 @@ pub async fn post_painting(
     let Some(img) = img else {
         return Err((StatusCode::BAD_REQUEST, "Image is required".into()));
     };
+
+    // if name.is_none() {
+    //     return Err((StatusCode::BAD_REQUEST, "Name is required".into()));
+    // }
 
     /////////////////////////////////////////////////////////////
     ///////////////// PROCESS IMAGES ////////////////////////////

@@ -41,7 +41,7 @@ pub fn build_routes_slideshow() -> Router<AppState> {
     Router::new()
         .route("/slideshow", get(get_slideshow).post(post_slideshow))
         .route("/slideshow/{id}", delete(delete_slideshow).patch(patch_slideshow))
-        .route("/sort-slideshow", patch(sort_slideshow))
+        .route("/slideshow-sort", patch(sort_slideshow))
 }
 
 #[axum::debug_handler]
