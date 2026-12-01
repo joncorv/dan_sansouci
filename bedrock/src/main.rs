@@ -6,11 +6,11 @@ use sqlx::Pool;
 use sqlx::Postgres;
 use sqlx::postgres::PgPoolOptions;
 use std::time::Duration;
-use tower_http::cors::{Any, CorsLayer};
 
 // mod basic_nav;
 mod categories;
 mod cloud_storage;
+mod cors;
 mod datatypes;
 mod paintings;
 mod dummy_data;
@@ -33,8 +33,6 @@ async fn main() {
     let tcp_addr_string = std::env::var("TCP_ADDR").unwrap();
 
     logging::create_tracing();
-
-    let cors = CorsLayer::new().allow_methods(Any).allow_origin(Any).allow_headers(Any);
 
     let pool = PgPoolOptions::new()
         .max_connections(5)
@@ -61,7 +59,7 @@ async fn main() {
         .merge(slideshow::build_routes_slideshow())
         .merge(paintings::build_routes_paintings())
         .merge(categories::build_routes_categories())
-        .layer(cors)
+        .layer(cors::create_cors_layer())
         .layer(logging::create_trace_layer())
         .layer(DefaultBodyLimit::max(10_000_000))
         .with_state(app_state);
