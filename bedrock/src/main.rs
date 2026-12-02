@@ -8,14 +8,15 @@ use sqlx::postgres::PgPoolOptions;
 use std::time::Duration;
 
 // mod basic_nav;
+mod auth;
 mod categories;
 mod cloud_storage;
 mod cors;
 mod datatypes;
-mod paintings;
 mod dummy_data;
 mod image_processing;
 mod logging;
+mod paintings;
 mod slideshow;
 
 #[derive(Debug, Clone)]
@@ -62,6 +63,7 @@ async fn main() {
         .layer(cors::create_cors_layer())
         .layer(logging::create_trace_layer())
         .layer(DefaultBodyLimit::max(10_000_000))
+        .layer(axum::middleware::from_fn(auth::dummy_auth_middleware))
         .with_state(app_state);
 
     let listener = tokio::net::TcpListener::bind(&tcp_addr_string).await.unwrap();
