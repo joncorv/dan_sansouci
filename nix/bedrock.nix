@@ -1,13 +1,7 @@
-{ pkgs, config, ... }:
+{ pkgs, config, crane, ... }:
 let
-  toolchain = pkgs.rust-bin.stable.latest.minimal;
-  bedrock = pkgs.callPackage ../bedrock/package.nix {
-    rustPlatform = pkgs.makeRustPlatform {
-      cargo = toolchain;
-      rustc = toolchain;
-    };
-
-  };
+  craneLib = (crane.mkLib pkgs).overrideToolchain (p: p.rust-bin.stable.latest.minimal);
+  bedrock = pkgs.callPackage ../bedrock/package.nix { inherit craneLib; };
 in
 {
 
