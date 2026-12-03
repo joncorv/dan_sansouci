@@ -60,6 +60,7 @@ async fn main() {
         .merge(slideshow::build_routes_slideshow())
         .merge(paintings::build_routes_paintings())
         .merge(categories::build_routes_categories())
+        .merge(auth::build_routes_auth())
         .layer(cors::create_cors_layer())
         .layer(logging::create_trace_layer())
         .layer(DefaultBodyLimit::max(10_000_000))
