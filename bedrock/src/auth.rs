@@ -1,8 +1,12 @@
+use crate::AppState;
+use argon2::{
+    Argon2,
+    password_hash::{PasswordHasher, PasswordVerifier, phc::PasswordHash},
+};
 use axum::{
-    RequestExt, Router,
+    Json, RequestExt, Router,
     extract::{Request, State},
-    http::request::Parts,
-    http::{self, StatusCode},
+    http::{self, StatusCode, request::Parts},
     middleware::{self, Next},
     response::{IntoResponse, Redirect, Response},
     routing::{get, post},
@@ -14,44 +18,15 @@ use axum_extra::{
     typed_header::TypedHeader,
 };
 use cookie::time::Duration;
+use serde::{Deserialize, Serialize};
+use std::env::var;
+use tracing::field::debug;
+use tracing::{debug, error, info, warn};
 
-// use axum_extra::
-
-use crate::AppState;
-
-pub async fn dummy_auth_middleware(request: Request, next: Next) -> Response {
-    // println!("request: {:#?}", request);
-
-    let request_headers = request.headers();
-
-    let cookie_jar = CookieJar::from_headers(request_headers);
-
-    println!("cookie jar found in middleware: {cookie_jar:#?}");
-
-    // let auth_header = request.headers().iter().for_each(|header| {
-    //     // println!("header: {:#?}", header);
-    //     if header.0.to_string().contains("authorization") {
-    //         // let auth = headers::Authorization::decode(header.1)
-    //         let basic_auth = headers::authorization::Basic::decode(header.1);
-    //         if let Some(basic) = basic_auth {
-    //             println!("user: {}, pass: {}", basic.username(), basic.password());
-    //         }
-    //         // println!("auth found");
-    //         // println!("key is: {:#?}", header.1.to_str());
-    //     }
-    // });
-    // println!("uri: {}", uri);
-    let uri = request.uri().to_string();
-    if uri.starts_with("/paint") {
-        println!("middleware found a painting")
-    } else if uri.starts_with("/slide") {
-        println!("middleware found a slideshow")
-    } else if uri.starts_with("/categor") {
-        println!("middleware found a category")
-    }
-    let response = next.run(request).await;
-    // println!("RESPONSE here: {:#?}", response);
-    response
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct LoginPass {
+    username: String,
+    password: String,
 }
 
 pub fn build_routes_auth() -> Router<AppState> {
@@ -59,61 +34,93 @@ pub fn build_routes_auth() -> Router<AppState> {
 }
 
 #[axum::debug_handler]
-pub async fn login(
-    State(app_state): State<AppState>,
-    TypedHeader(auth): TypedHeader<Authorization<Basic>>,
-    jar: CookieJar,
-) -> Result<(CookieJar, Redirect), Redirect> {
-    // println!("handler auth: {:#?}", auth);
-
-    let user = auth.username();
-    let pass = auth.password();
-
-    println!("user: {user}");
-    println!("pass: {pass}");
-    // println!("jar: {jar:#?}");
-
-    let my_cookie = Cookie::build(("my_test_cookie", "v1 - 5 minutes long"))
-        // .domain("dansansouci.com")
-        .secure(true)
-        .max_age(Duration::minutes(5))
-        // .same_site(value)
-        //
-        .http_only(true);
-
-    if user == "user" && pass == "pass" {
-        Ok((jar.add(my_cookie), Redirect::to("/category")))
-    } else {
-        Err(Redirect::temporary("/login"))
-    }
+pub async fn logout(jar: CookieJar) -> impl IntoResponse {
+    // debug!("user logged out");
+    jar.remove(Cookie::from("session"))
 }
 
 #[axum::debug_handler]
-pub async fn logout(
-    State(app_state): State<AppState>,
-    TypedHeader(auth): TypedHeader<Authorization<Basic>>,
+pub async fn login(
+    // State(app_state): State<AppState>,
     jar: CookieJar,
-) -> Result<(CookieJar, Redirect), Redirect> {
-    // println!("handler auth: {:#?}", auth);
+    Json(login_pass): Json<LoginPass>,
+) -> Result<(CookieJar, String), (StatusCode, String)> {
+    // debug!("handler auth: {:#?}", login_pass);
 
-    let user = auth.username();
-    let pass = auth.password();
+    let user = login_pass.username;
+    let pass = login_pass.password.into_bytes();
 
-    println!("user: {user}");
-    println!("pass: {pass}");
-    // println!("jar: {jar:#?}");
+    let secret_password = "secret".to_string().into_bytes();
+    let argon2 = Argon2::default();
+    let secret_password_hashed = argon2.hash_password(&secret_password).unwrap().to_string();
 
-    let my_cookie = Cookie::build(("my_test_cookie", "v1 - 5 minutes long"))
-        // .domain("dansansouci.com")
-        .secure(true)
-        .max_age(Duration::minutes(5))
-        // .same_site(value)
-        //
-        .http_only(true);
+    // let (user_1, user_2) = if let Ok(u1) = var("USERNAME_1")
+    //     && let Ok(u2) = var("USERNAME_1")
+    // {
+    //     (u1, u2)
+    // } else {
+    //     error!("major error. login cannot find env vars");
+    // };
+    //
 
-    if user == "user" && pass == "pass" {
-        Ok((jar.add(my_cookie), Redirect::to("/category")))
+    let (user_1, user_2, password_1_hash, password_2_hash);
+    if let Ok(u1) = var("USERNAME_1")
+        && let Ok(u2) = var("USERNAME_2")
+        && let Ok(p1h) = var("PASSWORD_1_HASH")
+        && let Ok(p2h) = var("PASSWORD_2_HASH")
+    {
+        user_1 = u1;
+        user_2 = u2;
+        password_1_hash = p1h;
+        password_2_hash = p2h;
     } else {
-        Err(Redirect::temporary("/login"))
+        return Err((StatusCode::INTERNAL_SERVER_ERROR, "Please contact the administrator".into()));
     }
+
+    debug!(secret_password_hashed);
+
+    let parsed_hash = PasswordHash::new(&secret_password_hashed).unwrap();
+    let password_match = Argon2::default().verify_password(&pass, &parsed_hash).is_ok();
+
+    if password_match {
+        info!(user, "has successfully authenticated. Building cookie now.");
+        let my_cookie = Cookie::build(("session", "2b16017c-cec7-419a-b63d-17700e8f525e"))
+            .secure(true)
+            .max_age(Duration::minutes(60))
+            .same_site(cookie::SameSite::Strict)
+            .http_only(true);
+
+        Ok((jar.add(my_cookie), "hey you are authorized".into()))
+    } else {
+        info!(user, "user wasn't authorized");
+        Err((StatusCode::UNAUTHORIZED, "You're an idiot".into()))
+    }
+}
+
+pub async fn dummy_auth_middleware(request: Request, next: Next) -> Response {
+    let request_headers = request.headers();
+    let cookie_jar = CookieJar::from_headers(request_headers);
+
+    // if the request is anything with /admin
+    if request.uri().path().starts_with("/admin/") {
+        let mut valid_cookie_found = false;
+        cookie_jar.iter().for_each(|cookie| {
+            // check each cookie for success
+            let cookie_data = cookie.name_value();
+            let cookie_result = format!("{}{}", cookie_data.0, cookie_data.1);
+            if cookie_result == "session2b16017c-cec7-419a-b63d-17700e8f525e" {
+                info!("valid cookie found for prtected route");
+                valid_cookie_found = true;
+            }
+
+            debug!(cookie_result, "{cookie_result}");
+        });
+
+        if !valid_cookie_found {
+            return StatusCode::UNAUTHORIZED.into_response();
+        }
+    };
+
+    // Return the Response
+    next.run(request).await
 }

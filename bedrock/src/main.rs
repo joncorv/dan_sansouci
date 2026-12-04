@@ -61,10 +61,10 @@ async fn main() {
         .merge(paintings::build_routes_paintings())
         .merge(categories::build_routes_categories())
         .merge(auth::build_routes_auth())
+        .layer(axum::middleware::from_fn(auth::dummy_auth_middleware))
         .layer(cors::create_cors_layer())
         .layer(logging::create_trace_layer())
         .layer(DefaultBodyLimit::max(10_000_000))
-        .layer(axum::middleware::from_fn(auth::dummy_auth_middleware))
         .with_state(app_state);
 
     let listener = tokio::net::TcpListener::bind(&tcp_addr_string).await.unwrap();

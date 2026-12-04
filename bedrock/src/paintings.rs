@@ -39,9 +39,13 @@ use crate::image_processing::process_images;
 
 pub fn build_routes_paintings() -> Router<AppState> {
     Router::new()
-        .route("/paintings/{category_id}", get(get_paintings_by_category_id).post(post_painting))
-        .route("/painting/{category_id}/{id}", patch(patch_painting).delete(delete_painting))
-        .route("/paintings-sort/{category_id}", patch(sort_paintings))
+        .route("/paintings/{category_id}", get(get_paintings_by_category_id))
+        .route(
+            "/admin/paintings/{category_id}",
+            get(get_paintings_by_category_id).post(post_painting),
+        )
+        .route("/admin/painting/{category_id}/{id}", patch(patch_painting).delete(delete_painting))
+        .route("/admin/paintings-sort/{category_id}", patch(sort_paintings))
 }
 
 #[axum::debug_handler]

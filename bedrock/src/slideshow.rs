@@ -39,9 +39,10 @@ use crate::image_processing::process_images;
 
 pub fn build_routes_slideshow() -> Router<AppState> {
     Router::new()
-        .route("/slideshow", get(get_all_slideshows).post(post_slideshow))
-        .route("/slideshow/{id}", delete(delete_slideshow).patch(patch_slideshow))
-        .route("/slideshow-sort", patch(sort_slideshow))
+        .route("/slideshow", get(get_all_slideshows))
+        .route("/admin/slideshow", get(get_all_slideshows).post(post_slideshow))
+        .route("/admin/slideshow/{id}", delete(delete_slideshow).patch(patch_slideshow))
+        .route("/admin/slideshow-sort", patch(sort_slideshow))
 }
 
 #[axum::debug_handler]
