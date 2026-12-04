@@ -6,10 +6,13 @@ info:
 http:
   method: POST
   url: "{{base_url}}/login"
-  auth:
-    type: basic
-    username: bitch
-    password: made
+  body:
+    type: json
+    data: |-
+      {
+        "username": "user",
+        "password": "secret"
+      }
 
 settings:
   encodeUrl: true
