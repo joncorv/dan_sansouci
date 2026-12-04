@@ -1,4 +1,9 @@
-{ pkgs, config, crane, ... }:
+{
+  pkgs,
+  config,
+  crane,
+  ...
+}:
 let
   craneLib = (crane.mkLib pkgs).overrideToolchain (p: p.rust-bin.stable.latest.minimal);
   bedrock = pkgs.callPackage ../bedrock/package.nix { inherit craneLib; };
@@ -16,6 +21,15 @@ in
   sops.secrets.S3_API_ENDPOINT = { };
   sops.secrets.DUMMY_DIR = { };
 
+  # auth secrets
+  sops.secrets.USERNAME_1 = { };
+  sops.secrets.PASSWORD_1 = { };
+  sops.secrets.PASSHASH_1 = { };
+  sops.secrets.USERNAME_2 = { };
+  sops.secrets.PASSWORD_2 = { };
+  sops.secrets.PASSHASH_2 = { };
+  sops.secrets.COOKIE_VAL = { };
+
   sops.templates."bedrock.env" = {
     content = ''
       DATABASE_URL=${config.sops.placeholder.DATABASE_URL}
@@ -27,6 +41,14 @@ in
       S3_ACCESS_KEY_SECRET=${config.sops.placeholder.S3_ACCESS_KEY_SECRET}
       S3_API_ENDPOINT=${config.sops.placeholder.S3_API_ENDPOINT}
       DUMMY_DIR=${config.sops.placeholder.DUMMY_DIR}
+
+      USERNAME_1=${config.sops.placeholder.USERNAME_1}
+      PASSWORD_1=${config.sops.placeholder.PASSWORD_1}
+      PASSHASH_1=${config.sops.placeholder.PASSHASH_1}
+      USERNAME_2=${config.sops.placeholder.USERNAME_2}
+      PASSWORD_2=${config.sops.placeholder.PASSWORD_2}
+      PASSHASH_2=${config.sops.placeholder.PASSHASH_2}
+      COOKIE_VAL=${config.sops.placeholder.COOKIE_VAL}
     '';
     restartUnits = [ "bedrock.service" ];
   };

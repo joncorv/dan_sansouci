@@ -8,7 +8,7 @@ export default defineNuxtConfig({
     "nuxt-icons",
     "@nuxt/fonts",
     "@nuxt/icon",
-    "nitro-cloudflare-dev"
+    "nitro-cloudflare-dev",
   ],
 
   $development: {
@@ -32,6 +32,10 @@ export default defineNuxtConfig({
   },
 
   ssr: true,
+
+  routeRules: {
+    "/admin/**": { ssr: false },
+  },
 
   devtools: {
     enabled: true,
@@ -62,8 +66,8 @@ export default defineNuxtConfig({
 
     cloudflare: {
       deployConfig: true,
-      nodeCompat: true
-    }
+      nodeCompat: true,
+    },
   },
 
   eslint: {

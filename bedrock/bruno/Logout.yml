@@ -1,0 +1,18 @@
+info:
+  name: Logout
+  type: http
+  seq: 11
+
+http:
+  method: POST
+  url: "{{base_url}}/logout"
+  body:
+    type: json
+    data: ""
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

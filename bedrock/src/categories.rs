@@ -43,9 +43,10 @@ use crate::image_processing::process_images;
 
 pub fn build_routes_categories() -> Router<AppState> {
     Router::new()
-        .route("/category", get(get_categories).post(post_category))
-        .route("/category/{category_id}", patch(patch_category).delete(delete_category))
-        .route("/categories-sort", patch(sort_categories))
+        .route("/category", get(get_categories))
+        .route("/admin/category", get(get_categories).post(post_category))
+        .route("/admin/category/{category_id}", patch(patch_category).delete(delete_category))
+        .route("/admin/categories-sort", patch(sort_categories))
 }
 
 #[axum::debug_handler]

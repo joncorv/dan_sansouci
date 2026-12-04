@@ -9,21 +9,23 @@ definePageMeta({
 
 const route = useRoute();
 const categoryId = String(route.params.category_id);
-const { apiBase } = useRuntimeConfig().public;
+const { $api } = useNuxtApp();
 const toast = useToast();
 
 const [{ data: categories }, { data: paintings }] = await Promise.all([
-  useFetch<Category[]>("/category", {
-    baseURL: apiBase,
+  useFetch<Category[]>("/admin/category", {
+    $fetch: $api,
     default: () => [],
   }),
-  useFetch<Painting[]>(`/paintings/${categoryId}`, {
-    baseURL: apiBase,
+  useFetch<Painting[]>(`/admin/paintings/${categoryId}`, {
+    $fetch: $api,
     default: () => [],
   }),
 ]);
 
-const category = categories.value.find(item => item.category_id === categoryId);
+const category = categories.value.find(
+  (item) => item.category_id === categoryId,
+);
 
 if (!category) {
   throw createError({
@@ -78,8 +80,7 @@ async function onCreate(event: FormSubmitEvent<CreateSchema>) {
   body.append("img", event.data.img);
 
   try {
-    paintings.value = await $fetch<Painting[]>(`/paintings/${categoryId}`, {
-      baseURL: apiBase,
+    paintings.value = await $api<Painting[]>(`/admin/paintings/${categoryId}`, {
       method: "POST",
       body,
     });
@@ -142,11 +143,13 @@ async function onEdit(event: FormSubmitEvent<EditSchema>) {
   }
 
   try {
-    paintings.value = await $fetch<Painting[]>(`/painting/${categoryId}/${editingPainting.value.id}`, {
-      baseURL: apiBase,
-      method: "PATCH",
-      body,
-    });
+    paintings.value = await $api<Painting[]>(
+      `/admin/painting/${categoryId}/${editingPainting.value.id}`,
+      {
+        method: "PATCH",
+        body,
+      },
+    );
   } catch (error) {
     toast.add({
       title: "Could not update painting",
@@ -174,10 +177,12 @@ async function onDelete() {
   }
 
   try {
-    paintings.value = await $fetch<Painting[]>(`/painting/${categoryId}/${deletingPainting.value.id}`, {
-      baseURL: apiBase,
-      method: "DELETE",
-    });
+    paintings.value = await $api<Painting[]>(
+      `/admin/painting/${categoryId}/${deletingPainting.value.id}`,
+      {
+        method: "DELETE",
+      },
+    );
   } catch (error) {
     toast.add({
       title: "Could not delete painting",
@@ -203,11 +208,13 @@ async function movePainting(index: number, offset: -1 | 1) {
     .with(index + offset, current);
 
   try {
-    paintings.value = await $fetch<Painting[]>(`/paintings-sort/${categoryId}`, {
-      baseURL: apiBase,
-      method: "PATCH",
-      body: reordered.map(painting => painting.id),
-    });
+    paintings.value = await $api<Painting[]>(
+      `/admin/paintings-sort/${categoryId}`,
+      {
+        method: "PATCH",
+        body: reordered.map((painting) => painting.id),
+      },
+    );
   } catch (error) {
     toast.add({
       title: "Could not reorder paintings",
@@ -309,7 +316,7 @@ async function movePainting(index: number, offset: -1 | 1) {
             :src="row.original.img_md"
             :alt="row.original.name"
             class="size-12 rounded object-cover"
-          >
+          />
         </template>
 
         <template #actions-cell="{ row }">
@@ -372,7 +379,7 @@ async function movePainting(index: number, offset: -1 | 1) {
                 :src="editingPainting.img_md"
                 :alt="editingPainting.name"
                 class="mb-2 h-32 rounded object-cover"
-              >
+              />
               <UFileUpload
                 v-model="editState.img"
                 accept="image/*"
@@ -392,8 +399,9 @@ async function movePainting(index: number, offset: -1 | 1) {
       >
         <template #body>
           <p>
-            This will permanently delete <strong>{{ deletingPainting?.name }}</strong>.
-            This can't be undone.
+            This will permanently delete
+            <strong>{{ deletingPainting?.name }}</strong
+            >. This can't be undone.
           </p>
         </template>
 

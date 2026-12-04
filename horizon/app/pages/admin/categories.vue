@@ -12,11 +12,11 @@ useSeoMeta({
   robots: "noindex, nofollow",
 });
 
-const { apiBase } = useRuntimeConfig().public;
+const { $api } = useNuxtApp();
 const toast = useToast();
 
-const { data: categories } = await useFetch<Category[]>("/category", {
-  baseURL: apiBase,
+const { data: categories } = await useFetch<Category[]>("/admin/category", {
+  $fetch: $api,
   default: () => [],
 });
 
@@ -53,8 +53,7 @@ async function onCreate(event: FormSubmitEvent<CreateSchema>) {
   body.append("img", event.data.img);
 
   try {
-    categories.value = await $fetch<Category[]>("/category", {
-      baseURL: apiBase,
+    categories.value = await $api<Category[]>("/admin/category", {
       method: "POST",
       body,
     });
@@ -112,11 +111,13 @@ async function onEdit(event: FormSubmitEvent<EditSchema>) {
   }
 
   try {
-    categories.value = await $fetch<Category[]>(`/category/${editingCategory.value.category_id}`, {
-      baseURL: apiBase,
-      method: "PATCH",
-      body,
-    });
+    categories.value = await $api<Category[]>(
+      `/admin/category/${editingCategory.value.category_id}`,
+      {
+        method: "PATCH",
+        body,
+      },
+    );
   } catch (error) {
     toast.add({
       title: "Could not update category",
@@ -144,10 +145,12 @@ async function onDelete() {
   }
 
   try {
-    categories.value = await $fetch<Category[]>(`/category/${deletingCategory.value.category_id}`, {
-      baseURL: apiBase,
-      method: "DELETE",
-    });
+    categories.value = await $api<Category[]>(
+      `/admin/category/${deletingCategory.value.category_id}`,
+      {
+        method: "DELETE",
+      },
+    );
   } catch (error) {
     toast.add({
       title: "Could not delete category",
@@ -173,10 +176,9 @@ async function moveCategory(index: number, offset: -1 | 1) {
     .with(index + offset, current);
 
   try {
-    categories.value = await $fetch<Category[]>("/categories-sort", {
-      baseURL: apiBase,
+    categories.value = await $api<Category[]>("/admin/categories-sort", {
       method: "PATCH",
-      body: reordered.map(category => category.category_id),
+      body: reordered.map((category) => category.category_id),
     });
   } catch (error) {
     toast.add({
@@ -208,7 +210,11 @@ async function moveCategory(index: number, offset: -1 | 1) {
                 </UFormField>
 
                 <UFormField label="Description" name="description">
-                  <UTextarea v-model="createState.description" :rows="4" class="w-full" />
+                  <UTextarea
+                    v-model="createState.description"
+                    :rows="4"
+                    class="w-full"
+                  />
                 </UFormField>
 
                 <UFormField label="Image" name="img">
@@ -257,7 +263,7 @@ async function moveCategory(index: number, offset: -1 | 1) {
             :src="row.original.img_md"
             :alt="row.original.name"
             class="size-12 rounded object-cover"
-          >
+          />
         </template>
 
         <template #actions-cell="{ row }">
@@ -303,7 +309,11 @@ async function moveCategory(index: number, offset: -1 | 1) {
             </UFormField>
 
             <UFormField label="Description" name="description">
-              <UTextarea v-model="editState.description" :rows="4" class="w-full" />
+              <UTextarea
+                v-model="editState.description"
+                :rows="4"
+                class="w-full"
+              />
             </UFormField>
 
             <UFormField
@@ -316,7 +326,7 @@ async function moveCategory(index: number, offset: -1 | 1) {
                 :src="editingCategory.img_md"
                 :alt="editingCategory.name"
                 class="mb-2 h-32 rounded object-cover"
-              >
+              />
               <UFileUpload
                 v-model="editState.img"
                 accept="image/*"
@@ -336,7 +346,8 @@ async function moveCategory(index: number, offset: -1 | 1) {
       >
         <template #body>
           <p>
-            This will permanently delete <strong>{{ deletingCategory?.name }}</strong>
+            This will permanently delete
+            <strong>{{ deletingCategory?.name }}</strong>
             and all of its paintings. This can't be undone.
           </p>
         </template>

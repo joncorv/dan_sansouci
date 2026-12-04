@@ -12,11 +12,11 @@ useSeoMeta({
   robots: "noindex, nofollow",
 });
 
-const { apiBase } = useRuntimeConfig().public;
+const { $api } = useNuxtApp();
 const toast = useToast();
 
-const { data: slides } = await useFetch<Slideshow[]>("/slideshow", {
-  baseURL: apiBase,
+const { data: slides } = await useFetch<Slideshow[]>("/admin/slideshow", {
+  $fetch: $api,
   default: () => [],
 });
 
@@ -44,8 +44,7 @@ async function onCreate(event: FormSubmitEvent<ImageSchema>) {
   body.append("img", event.data.img);
 
   try {
-    slides.value = await $fetch<Slideshow[]>("/slideshow", {
-      baseURL: apiBase,
+    slides.value = await $api<Slideshow[]>("/admin/slideshow", {
       method: "POST",
       body,
     });
@@ -85,11 +84,13 @@ async function onReplace(event: FormSubmitEvent<ImageSchema>) {
   body.append("img", event.data.img);
 
   try {
-    slides.value = await $fetch<Slideshow[]>(`/slideshow/${replacingSlide.value.id}`, {
-      baseURL: apiBase,
-      method: "PATCH",
-      body,
-    });
+    slides.value = await $api<Slideshow[]>(
+      `/admin/slideshow/${replacingSlide.value.id}`,
+      {
+        method: "PATCH",
+        body,
+      },
+    );
   } catch (error) {
     toast.add({
       title: "Could not replace image",
@@ -117,10 +118,12 @@ async function onDelete() {
   }
 
   try {
-    slides.value = await $fetch<Slideshow[]>(`/slideshow/${deletingSlide.value.id}`, {
-      baseURL: apiBase,
-      method: "DELETE",
-    });
+    slides.value = await $api<Slideshow[]>(
+      `/admin/slideshow/${deletingSlide.value.id}`,
+      {
+        method: "DELETE",
+      },
+    );
   } catch (error) {
     toast.add({
       title: "Could not delete slide",
@@ -146,10 +149,9 @@ async function moveSlide(index: number, offset: -1 | 1) {
     .with(index + offset, current);
 
   try {
-    slides.value = await $fetch<Slideshow[]>("/slideshow-sort", {
-      baseURL: apiBase,
+    slides.value = await $api<Slideshow[]>("/admin/slideshow-sort", {
       method: "PATCH",
-      body: reordered.map(slide => slide.id),
+      body: reordered.map((slide) => slide.id),
     });
   } catch (error) {
     toast.add({
@@ -222,7 +224,7 @@ async function moveSlide(index: number, offset: -1 | 1) {
             :src="row.original.img_md"
             :alt="`Slide ${row.index + 1}`"
             class="h-12 w-20 rounded object-cover"
-          >
+          />
         </template>
 
         <template #actions-cell="{ row }">
@@ -261,7 +263,7 @@ async function moveSlide(index: number, offset: -1 | 1) {
                 :src="replacingSlide.img_md"
                 alt="Current slide"
                 class="mb-2 h-32 rounded object-cover"
-              >
+              />
               <UFileUpload
                 v-model="replaceState.img"
                 accept="image/*"
@@ -285,8 +287,11 @@ async function moveSlide(index: number, offset: -1 | 1) {
             :src="deletingSlide.img_md"
             alt="Slide to delete"
             class="mb-4 h-32 rounded object-cover"
-          >
-          <p>This will permanently remove this slide from the landing page. This can't be undone.</p>
+          />
+          <p>
+            This will permanently remove this slide from the landing page. This
+            can't be undone.
+          </p>
         </template>
 
         <template #footer>
