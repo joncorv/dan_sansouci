@@ -18,8 +18,8 @@ use axum_extra::{
     typed_header::TypedHeader,
 };
 use cookie::time::Duration;
+use dotenvy::var;
 use serde::{Deserialize, Serialize};
-use std::env::var;
 use tracing::field::debug;
 use tracing::{debug, error, info, warn};
 
@@ -50,41 +50,66 @@ pub async fn login(
     let user = login_pass.username;
     let pass = login_pass.password.into_bytes();
 
-    let secret_password = "secret".to_string().into_bytes();
-    let argon2 = Argon2::default();
-    let secret_password_hashed = argon2.hash_password(&secret_password).unwrap().to_string();
+    // generate secret hashes
+    // let secret_password = "topsecret".to_string();
+    // let argon2 = Argon2::default();
+    // let secret_password_hashed = argon2.hash_password(secret_password.as_bytes()).unwrap().to_string();
+    // let secret_password_hashed =
+    //     "".to_string();
+    // debug!(secret_password_hashed);
+    // debug!("secret password: {:?} - {}", secret_password, secret_password_hashed);
 
-    // let (user_1, user_2) = if let Ok(u1) = var("USERNAME_1")
-    //     && let Ok(u2) = var("USERNAME_1")
-    // {
-    //     (u1, u2)
-    // } else {
-    //     error!("major error. login cannot find env vars");
-    // };
-    //
-
-    let (user_1, user_2, password_1_hash, password_2_hash);
+    let (user_1, user_2, password_1_hash, password_2_hash, cookie_val);
     if let Ok(u1) = var("USERNAME_1")
         && let Ok(u2) = var("USERNAME_2")
-        && let Ok(p1h) = var("PASSWORD_1_HASH")
-        && let Ok(p2h) = var("PASSWORD_2_HASH")
+        && let Ok(p1h) = var("PASSHASH_1")
+        && let Ok(p2h) = var("PASSHASH_2")
+        && let Ok(cv) = var("COOKIE_VAL")
     {
         user_1 = u1;
         user_2 = u2;
         password_1_hash = p1h;
         password_2_hash = p2h;
+        cookie_val = cv;
     } else {
+        error!("couldn't get the environent vars");
         return Err((StatusCode::INTERNAL_SERVER_ERROR, "Please contact the administrator".into()));
     }
 
-    debug!(secret_password_hashed);
+    let secret_password_hashed = {
+        if user == user_1 {
+            debug!("user 1 is a match");
+            password_1_hash
+        } else if user == user_2 {
+            debug!("user 2 is a match");
+            password_2_hash
+        } else {
+            debug!("no user match");
+            let secret_password = uuid::Uuid::new_v4();
+            let secret_password_bytes = secret_password.as_bytes();
+            let argon2 = Argon2::default();
+            match argon2.hash_password(secret_password_bytes) {
+                Ok(hash) => hash.to_string(),
+                Err(e) => {
+                    error!("crash when we try to hash a dummy argon2 password: {e}");
+                    return Err((StatusCode::INTERNAL_SERVER_ERROR, "Argon2 Hash bullshit error".into()));
+                }
+            }
+        }
+    };
 
-    let parsed_hash = PasswordHash::new(&secret_password_hashed).unwrap();
+    let parsed_hash = match PasswordHash::new(&secret_password_hashed) {
+        Ok(hash) => hash,
+        Err(e) => {
+            error!("crash when we try to parse the hash: {}", e);
+            return Err((StatusCode::INTERNAL_SERVER_ERROR, "Argon2 Hash bullshit error".into()));
+        }
+    };
     let password_match = Argon2::default().verify_password(&pass, &parsed_hash).is_ok();
 
     if password_match {
         info!(user, "has successfully authenticated. Building cookie now.");
-        let my_cookie = Cookie::build(("session", "2b16017c-cec7-419a-b63d-17700e8f525e"))
+        let my_cookie = Cookie::build(("session", cookie_val))
             .secure(true)
             .max_age(Duration::minutes(60))
             .same_site(cookie::SameSite::Strict)
@@ -104,11 +129,20 @@ pub async fn dummy_auth_middleware(request: Request, next: Next) -> Response {
     // if the request is anything with /admin
     if request.uri().path().starts_with("/admin/") {
         let mut valid_cookie_found = false;
+
+        let cookie_safe_value;
+        if let Ok(var) = var("COOKIE_VAL") {
+            cookie_safe_value = var;
+        } else {
+            return (StatusCode::INTERNAL_SERVER_ERROR, "Please contact the administrator".to_string()).into_response();
+        };
+
         cookie_jar.iter().for_each(|cookie| {
             // check each cookie for success
             let cookie_data = cookie.name_value();
             let cookie_result = format!("{}{}", cookie_data.0, cookie_data.1);
-            if cookie_result == "session2b16017c-cec7-419a-b63d-17700e8f525e" {
+            let safe_cookie = format!("session{}", cookie_safe_value);
+            if cookie_result == safe_cookie {
                 info!("valid cookie found for prtected route");
                 valid_cookie_found = true;
             }
