@@ -4,18 +4,17 @@ use tower_http::trace::TraceLayer;
 
 use tracing_subscriber::{EnvFilter, fmt, layer::SubscriberExt, util::SubscriberInitExt};
 
-pub fn create_tracing() {
-    let is_dev = std::env::args().any(|arg| arg == "--dev");
+use crate::config::Environment;
 
+pub fn create_tracing(env: Environment) {
     let default_filter = format!("{}=debug,tower_http=debug", env!("CARGO_CRATE_NAME"));
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(default_filter));
 
     let subscriber = tracing_subscriber::registry().with(filter);
 
-    if is_dev {
-        subscriber.with(fmt::layer().pretty()).init();
-    } else {
-        subscriber.with(fmt::layer()).init();
+    match env {
+        Environment::Dev => subscriber.with(fmt::layer().pretty()).init(),
+        Environment::Prod => subscriber.with(fmt::layer()).init(),
     }
 }
 

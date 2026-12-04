@@ -76,6 +76,12 @@ pub async fn login(
         return Err((StatusCode::INTERNAL_SERVER_ERROR, "Please contact the administrator".into()));
     }
 
+    // debug!("PASSHASH_1_ENV_VAR: {}", password_1_hash);
+    // debug!(
+    //     "PASSHASH_1_CORRECT: {}",
+    //     "$argon2id$v=19$m=19456,t=2,p=1$njumcMak91aK8jkaRGmFhQ$c2XVtKF04Ed26IxHz8jTYhwWRT9DZxlL3FZy7FcyhEY"
+    // );
+
     let secret_password_hashed = {
         if user == user_1 {
             debug!("user 1 is a match");
