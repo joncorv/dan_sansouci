@@ -1,16 +1,17 @@
 use axum::http::{HeaderValue, Method, header::CONTENT_TYPE, request::Parts};
 use tower_http::cors::{AllowOrigin, Any, CorsLayer};
 
-pub fn create_cors_layer() -> CorsLayer {
-    if std::env::args().any(|arg| arg == "--dev") {
-        return CorsLayer::very_permissive();
-    }
+use crate::config::Environment;
 
-    CorsLayer::new()
-        .allow_origin(AllowOrigin::predicate(is_allowed_origin))
-        .allow_methods([Method::GET, Method::POST, Method::PATCH, Method::DELETE])
-        .allow_headers([CONTENT_TYPE])
-        .allow_credentials(true)
+pub fn create_cors_layer(env: Environment) -> CorsLayer {
+    match env {
+        Environment::Dev => CorsLayer::very_permissive(),
+        Environment::Prod => CorsLayer::new()
+            .allow_origin(AllowOrigin::predicate(is_allowed_origin))
+            .allow_methods([Method::GET, Method::POST, Method::PATCH, Method::DELETE])
+            .allow_headers([CONTENT_TYPE])
+            .allow_credentials(true),
+    }
 }
 
 fn is_allowed_origin(origin: &HeaderValue, _request: &Parts) -> bool {

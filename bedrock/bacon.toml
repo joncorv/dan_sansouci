@@ -28,8 +28,6 @@ command = [
   "cargo",
   "run",
   "--release",
-  "--",
-  "--dev",
 ]
 need_stdout = true
 allow_warnings = true

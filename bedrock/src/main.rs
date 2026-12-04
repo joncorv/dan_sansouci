@@ -11,6 +11,7 @@ use std::time::Duration;
 mod auth;
 mod categories;
 mod cloud_storage;
+mod config;
 mod cors;
 mod datatypes;
 mod dummy_data;
@@ -21,6 +22,7 @@ mod slideshow;
 
 #[derive(Debug, Clone)]
 pub struct AppState {
+    env: config::Environment,
     pool: Pool<Postgres>,
     s3_client: s3::Client,
     s3_bucket_name: String,
@@ -30,10 +32,11 @@ pub struct AppState {
 async fn main() {
     dotenvy::dotenv().ok();
 
+    let env = config::Environment::from_env();
     let db_connection_string = std::env::var("DATABASE_URL").unwrap();
     let tcp_addr_string = std::env::var("TCP_ADDR").unwrap();
 
-    logging::create_tracing();
+    logging::create_tracing(env);
 
     let pool = PgPoolOptions::new()
         .max_connections(5)
@@ -46,6 +49,7 @@ async fn main() {
     let s3_bucket_name = std::env::var("S3_BUCKET_NAME").expect("env var not found: s3 bucket name");
 
     let app_state = AppState {
+        env,
         pool,
         s3_client,
         s3_bucket_name,
@@ -62,7 +66,7 @@ async fn main() {
         .merge(categories::build_routes_categories())
         .merge(auth::build_routes_auth())
         .layer(axum::middleware::from_fn(auth::dummy_auth_middleware))
-        .layer(cors::create_cors_layer())
+        .layer(cors::create_cors_layer(env))
         .layer(logging::create_trace_layer())
         .layer(DefaultBodyLimit::max(10_000_000))
         .with_state(app_state);
