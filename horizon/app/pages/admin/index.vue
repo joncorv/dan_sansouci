@@ -1,18 +1,28 @@
 <script setup lang="ts">
 import * as z from "zod";
-import type { FormSubmitEvent } from "@nuxt/ui";
+import type { AuthFormField, FormSubmitEvent } from "@nuxt/ui";
 
 const { $api } = useNuxtApp();
-
-// const { data: slides } = await useFetch<Slideshow[]>("/slideshow", {
-//   baseURL: apiBase,
-//   default: () => [],
-// });
 
 useSeoMeta({
   title: "Admin | Dan San Souci",
   robots: "noindex, nofollow",
 });
+
+const fields: AuthFormField[] = [
+  {
+    name: "username",
+    type: "text",
+    label: "Username",
+    autocomplete: "username",
+  },
+  {
+    name: "password",
+    type: "password",
+    label: "Password",
+    autocomplete: "current-password",
+  },
+];
 
 const schema = z.object({
   username: z
@@ -27,21 +37,20 @@ const schema = z.object({
 
 type Schema = z.output<typeof schema>;
 
-const loginState = reactive<Partial<Schema>>({
-  username: undefined,
-  password: undefined,
-});
+const loginError = ref<string>();
 
-async function onSubmit(_event: FormSubmitEvent<Schema>) {
-  const response = await $api("/login", {
-    method: "POST",
-    body: {
-      username: loginState.username,
-      password: loginState.password,
-    },
-  });
+async function onSubmit(event: FormSubmitEvent<Schema>) {
+  loginError.value = undefined;
 
-  console.log(response);
+  try {
+    await $api("/login", {
+      method: "POST",
+      body: event.data,
+    });
+  } catch (error) {
+    loginError.value = getErrorMessage(error);
+    return;
+  }
 
   await navigateTo("/admin/categories");
 }
@@ -51,37 +60,26 @@ async function onSubmit(_event: FormSubmitEvent<Schema>) {
   <UContainer
     class="flex min-h-[calc(100dvh-60px)] items-center justify-center py-12"
   >
-    <UCard class="w-full max-w-sm">
-      <template #header>
-        <h1 class="text-lg font-semibold">Admin Sign In</h1>
-      </template>
-
-      <UForm
+    <UPageCard class="w-full max-w-sm">
+      <UAuthForm
         :schema="schema"
-        :state="loginState"
-        class="space-y-4"
+        :fields="fields"
+        title="Admin Sign In"
+        icon="i-lucide-lock"
+        :submit="{ label: 'Sign In' }"
+        loading-auto
         @submit="onSubmit"
       >
-        <UFormField label="Username" name="username">
-          <UInput
-            v-model="loginState.username"
-            type="text"
-            autocomplete="on"
-            class="w-full"
+        <template #validation>
+          <UAlert
+            v-if="loginError"
+            color="error"
+            icon="i-lucide-info"
+            title="Error signing in"
+            :description="loginError"
           />
-        </UFormField>
-
-        <UFormField label="Password" name="password">
-          <UInput
-            v-model="loginState.password"
-            type="password"
-            autocomplete="current-password"
-            class="w-full"
-          />
-        </UFormField>
-
-        <UButton type="submit" label="Sign In" block />
-      </UForm>
-    </UCard>
+        </template>
+      </UAuthForm>
+    </UPageCard>
   </UContainer>
 </template>
