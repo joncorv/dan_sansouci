@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import * as z from "zod";
 import type { FormSubmitEvent, TableColumn } from "@nuxt/ui";
+import { moveArrayElement, useSortable } from "@vueuse/integrations/useSortable";
 
 definePageMeta({
   layout: "admin",
@@ -41,11 +42,19 @@ useSeoMeta({
 });
 
 const columns: TableColumn<Painting>[] = [
-  { id: "order", header: "Order" },
-  { accessorKey: "img_md", header: "Image" },
-  { accessorKey: "name", header: "Name" },
-  { accessorKey: "medium", header: "Medium" },
-  { accessorKey: "dimensions", header: "Dimensions" },
+  { id: "order", meta: { class: { th: "pe-2", td: "pe-2" } } },
+  {
+    accessorKey: "img_md",
+    header: "Image",
+    meta: { class: { th: "ps-2", td: "ps-2" } },
+  },
+  { accessorKey: "name", header: "Name", meta: { class: { th: "w-1/3" } } },
+  { accessorKey: "medium", header: "Medium", meta: { class: { th: "w-1/3" } } },
+  {
+    accessorKey: "dimensions",
+    header: "Dimensions",
+    meta: { class: { th: "w-1/3" } },
+  },
   { id: "actions", header: "Actions", meta: { class: { th: "text-right" } } },
 ];
 
@@ -196,33 +205,36 @@ async function onDelete() {
   isDeleteOpen.value = false;
 }
 
-async function movePainting(index: number, offset: -1 | 1) {
-  const current = paintings.value[index];
-  const neighbour = paintings.value[index + offset];
-  if (!current || !neighbour) {
-    return;
-  }
+useSortable(".paintings-tbody", paintings, {
+  animation: 150,
+  handle: ".drag-handle",
+  ghostClass: "opacity-50",
+  setData: (dataTransfer, dragEl) => {
+    dataTransfer.setDragImage(dragEl.querySelector("img")!.parentElement!, 24, 24);
+  },
+  onUpdate: async (event) => {
+    const previous = [...paintings.value];
+    moveArrayElement(paintings, event.oldIndex!, event.newIndex!, event);
+    await nextTick();
 
-  const reordered = paintings.value
-    .with(index, neighbour)
-    .with(index + offset, current);
-
-  try {
-    paintings.value = await $api<Painting[]>(
-      `/admin/paintings-sort/${categoryId}`,
-      {
-        method: "PATCH",
-        body: reordered.map((painting) => painting.id),
-      },
-    );
-  } catch (error) {
-    toast.add({
-      title: "Could not reorder paintings",
-      description: getErrorMessage(error),
-      color: "error",
-    });
-  }
-}
+    try {
+      paintings.value = await $api<Painting[]>(
+        `/admin/paintings-sort/${categoryId}`,
+        {
+          method: "PATCH",
+          body: paintings.value.map((painting) => painting.id),
+        },
+      );
+    } catch (error) {
+      paintings.value = previous;
+      toast.add({
+        title: "Could not reorder paintings",
+        description: getErrorMessage(error),
+        color: "error",
+      });
+    }
+  },
+});
 </script>
 
 <template>
@@ -287,36 +299,29 @@ async function movePainting(index: number, offset: -1 | 1) {
     </template>
 
     <template #body>
-      <UTable :data="paintings" :columns="columns">
-        <template #order-cell="{ row }">
-          <div class="flex gap-1">
-            <UButton
-              icon="i-lucide-arrow-up"
-              color="neutral"
-              variant="subtle"
-              :disabled="row.index === 0"
-              :aria-label="`Move ${row.original.name} up`"
-              loading-auto
-              @click="movePainting(row.index, -1)"
-            />
-            <UButton
-              icon="i-lucide-arrow-down"
-              color="neutral"
-              variant="subtle"
-              :disabled="row.index === paintings.length - 1"
-              :aria-label="`Move ${row.original.name} down`"
-              loading-auto
-              @click="movePainting(row.index, 1)"
-            />
-          </div>
+      <UTable
+        :data="paintings"
+        :columns="columns"
+        :ui="{ tbody: 'paintings-tbody' }"
+      >
+        <template #order-cell>
+          <UButton
+            icon="i-solar-move-vertical-broken"
+            color="neutral"
+            variant="ghost"
+            aria-label="Drag to reorder"
+            class="drag-handle cursor-grab active:cursor-grabbing"
+          />
         </template>
 
         <template #img_md-cell="{ row }">
-          <img
-            :src="row.original.img_md"
-            :alt="row.original.name"
-            class="size-12 rounded object-cover"
-          />
+          <div>
+            <img
+              :src="row.original.img_md"
+              :alt="row.original.name"
+              class="size-12 max-w-none rounded object-cover"
+            />
+          </div>
         </template>
 
         <template #actions-cell="{ row }">

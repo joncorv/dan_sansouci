@@ -4,8 +4,8 @@ import type { DropdownMenuItem, NavigationMenuItem } from "@nuxt/ui";
 const { $api } = useNuxtApp();
 
 const items: NavigationMenuItem[] = [
-  { label: "Categories", icon: "i-lucide-layout-grid", to: "/admin/categories" },
-  { label: "Slideshow", icon: "i-lucide-presentation", to: "/admin/slideshow" },
+  { label: "Categories", icon: "i-solar-gallery-bold", to: "/admin/categories" },
+  { label: "Slideshow", icon: "i-solar-panorama-linear", to: "/admin/slideshow" },
 ];
 
 const userItems: DropdownMenuItem[] = [

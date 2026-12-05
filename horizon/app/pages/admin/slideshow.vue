@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import * as z from "zod";
 import type { FormSubmitEvent, TableColumn } from "@nuxt/ui";
+import { moveArrayElement, useSortable } from "@vueuse/integrations/useSortable";
 
 definePageMeta({
   layout: "admin",
@@ -21,9 +22,17 @@ const { data: slides } = await useFetch<Slideshow[]>("/admin/slideshow", {
 });
 
 const columns: TableColumn<Slideshow>[] = [
-  { id: "order", header: "Order" },
-  { accessorKey: "img_md", header: "Image" },
-  { id: "actions", header: "Actions", meta: { class: { th: "text-right" } } },
+  { id: "order", meta: { class: { th: "pe-2", td: "pe-2" } } },
+  {
+    accessorKey: "img_md",
+    header: "Image",
+    meta: { class: { th: "ps-2", td: "ps-2" } },
+  },
+  {
+    id: "actions",
+    header: "Actions",
+    meta: { class: { th: "w-full text-right" } },
+  },
 ];
 
 const imageSchema = z.object({
@@ -137,30 +146,33 @@ async function onDelete() {
   isDeleteOpen.value = false;
 }
 
-async function moveSlide(index: number, offset: -1 | 1) {
-  const current = slides.value[index];
-  const neighbour = slides.value[index + offset];
-  if (!current || !neighbour) {
-    return;
-  }
+useSortable(".slides-tbody", slides, {
+  animation: 150,
+  handle: ".drag-handle",
+  ghostClass: "opacity-50",
+  setData: (dataTransfer, dragEl) => {
+    dataTransfer.setDragImage(dragEl.querySelector("img")!.parentElement!, 40, 24);
+  },
+  onUpdate: async (event) => {
+    const previous = [...slides.value];
+    moveArrayElement(slides, event.oldIndex!, event.newIndex!, event);
+    await nextTick();
 
-  const reordered = slides.value
-    .with(index, neighbour)
-    .with(index + offset, current);
-
-  try {
-    slides.value = await $api<Slideshow[]>("/admin/slideshow-sort", {
-      method: "PATCH",
-      body: reordered.map((slide) => slide.id),
-    });
-  } catch (error) {
-    toast.add({
-      title: "Could not reorder slides",
-      description: getErrorMessage(error),
-      color: "error",
-    });
-  }
-}
+    try {
+      slides.value = await $api<Slideshow[]>("/admin/slideshow-sort", {
+        method: "PATCH",
+        body: slides.value.map((slide) => slide.id),
+      });
+    } catch (error) {
+      slides.value = previous;
+      toast.add({
+        title: "Could not reorder slides",
+        description: getErrorMessage(error),
+        color: "error",
+      });
+    }
+  },
+});
 </script>
 
 <template>
@@ -195,36 +207,29 @@ async function moveSlide(index: number, offset: -1 | 1) {
     </template>
 
     <template #body>
-      <UTable :data="slides" :columns="columns">
-        <template #order-cell="{ row }">
-          <div class="flex gap-1">
-            <UButton
-              icon="i-lucide-arrow-up"
-              color="neutral"
-              variant="subtle"
-              :disabled="row.index === 0"
-              :aria-label="`Move slide ${row.index + 1} up`"
-              loading-auto
-              @click="moveSlide(row.index, -1)"
-            />
-            <UButton
-              icon="i-lucide-arrow-down"
-              color="neutral"
-              variant="subtle"
-              :disabled="row.index === slides.length - 1"
-              :aria-label="`Move slide ${row.index + 1} down`"
-              loading-auto
-              @click="moveSlide(row.index, 1)"
-            />
-          </div>
+      <UTable
+        :data="slides"
+        :columns="columns"
+        :ui="{ tbody: 'slides-tbody' }"
+      >
+        <template #order-cell>
+          <UButton
+            icon="i-solar-move-vertical-broken"
+            color="neutral"
+            variant="ghost"
+            aria-label="Drag to reorder"
+            class="drag-handle cursor-grab active:cursor-grabbing"
+          />
         </template>
 
         <template #img_md-cell="{ row }">
-          <img
-            :src="row.original.img_md"
-            :alt="`Slide ${row.index + 1}`"
-            class="h-12 w-20 rounded object-cover"
-          />
+          <div>
+            <img
+              :src="row.original.img_md"
+              :alt="`Slide ${row.index + 1}`"
+              class="h-12 w-20 max-w-none rounded object-cover"
+            />
+          </div>
         </template>
 
         <template #actions-cell="{ row }">
