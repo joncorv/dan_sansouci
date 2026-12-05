@@ -11,7 +11,10 @@ http:
       value: a9f9ebee-a610-48c4-b71b-daf05e792f05
       type: query
       disabled: true
-  auth: inherit
+  auth:
+    type: basic
+    username: user
+    password: password
 
 settings:
   encodeUrl: true
