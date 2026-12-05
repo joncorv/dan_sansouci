@@ -117,7 +117,7 @@ pub async fn login(
         info!(user, "has successfully authenticated. Building cookie now.");
         let my_cookie = Cookie::build(("session", cookie_val))
             .secure(true)
-            .max_age(Duration::minutes(60))
+            .max_age(Duration::days(7))
             .same_site(cookie::SameSite::Strict)
             .http_only(true);
 
@@ -153,7 +153,7 @@ pub async fn dummy_auth_middleware(request: Request, next: Next) -> Response {
                 valid_cookie_found = true;
             }
 
-            debug!(cookie_result, "{cookie_result}");
+            // debug!(cookie_result, "{cookie_result}");
         });
 
         if !valid_cookie_found {
