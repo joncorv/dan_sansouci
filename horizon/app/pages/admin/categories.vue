@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import * as z from "zod";
 import type { FormSubmitEvent, TableColumn } from "@nuxt/ui";
+import { moveArrayElement, useSortable } from "@vueuse/integrations/useSortable";
 
 definePageMeta({
   layout: "admin",
@@ -21,9 +22,13 @@ const { data: categories } = await useFetch<Category[]>("/admin/category", {
 });
 
 const columns: TableColumn<Category>[] = [
-  { id: "order", header: "Order" },
-  { accessorKey: "img_md", header: "Image" },
-  { accessorKey: "name", header: "Name" },
+  { id: "order", meta: { class: { th: "pe-2", td: "pe-2" } } },
+  {
+    accessorKey: "img_md",
+    header: "Image",
+    meta: { class: { th: "ps-2", td: "ps-2" } },
+  },
+  { accessorKey: "name", header: "Name", meta: { class: { th: "w-full" } } },
   { id: "actions", header: "Actions", meta: { class: { th: "text-right" } } },
 ];
 
@@ -164,30 +169,33 @@ async function onDelete() {
   isDeleteOpen.value = false;
 }
 
-async function moveCategory(index: number, offset: -1 | 1) {
-  const current = categories.value[index];
-  const neighbour = categories.value[index + offset];
-  if (!current || !neighbour) {
-    return;
-  }
+useSortable(".categories-tbody", categories, {
+  animation: 150,
+  handle: ".drag-handle",
+  ghostClass: "opacity-50",
+  setData: (dataTransfer, dragEl) => {
+    dataTransfer.setDragImage(dragEl.querySelector("img")!.parentElement!, 24, 24);
+  },
+  onUpdate: async (event) => {
+    const previous = [...categories.value];
+    moveArrayElement(categories, event.oldIndex!, event.newIndex!, event);
+    await nextTick();
 
-  const reordered = categories.value
-    .with(index, neighbour)
-    .with(index + offset, current);
-
-  try {
-    categories.value = await $api<Category[]>("/admin/categories-sort", {
-      method: "PATCH",
-      body: reordered.map((category) => category.category_id),
-    });
-  } catch (error) {
-    toast.add({
-      title: "Could not reorder categories",
-      description: getErrorMessage(error),
-      color: "error",
-    });
-  }
-}
+    try {
+      categories.value = await $api<Category[]>("/admin/categories-sort", {
+        method: "PATCH",
+        body: categories.value.map((category) => category.category_id),
+      });
+    } catch (error) {
+      categories.value = previous;
+      toast.add({
+        title: "Could not reorder categories",
+        description: getErrorMessage(error),
+        color: "error",
+      });
+    }
+  },
+});
 </script>
 
 <template>
@@ -234,48 +242,45 @@ async function moveCategory(index: number, offset: -1 | 1) {
     </template>
 
     <template #body>
-      <UTable :data="categories" :columns="columns">
-        <template #order-cell="{ row }">
-          <div class="flex gap-1">
-            <UButton
-              icon="i-lucide-arrow-up"
-              color="neutral"
-              variant="subtle"
-              :disabled="row.index === 0"
-              :aria-label="`Move ${row.original.name} up`"
-              loading-auto
-              @click="moveCategory(row.index, -1)"
-            />
-            <UButton
-              icon="i-lucide-arrow-down"
-              color="neutral"
-              variant="subtle"
-              :disabled="row.index === categories.length - 1"
-              :aria-label="`Move ${row.original.name} down`"
-              loading-auto
-              @click="moveCategory(row.index, 1)"
-            />
-          </div>
+      <UTable
+        :data="categories"
+        :columns="columns"
+        :ui="{ tbody: 'categories-tbody' }"
+      >
+        <template #order-cell>
+          <UButton
+            icon="i-solar-move-vertical-broken"
+            color="neutral"
+            variant="ghost"
+            aria-label="Drag to reorder"
+            class="drag-handle cursor-grab active:cursor-grabbing"
+          />
         </template>
 
         <template #img_md-cell="{ row }">
-          <img
-            :src="row.original.img_md"
-            :alt="row.original.name"
-            class="size-12 rounded object-cover"
-          />
+          <NuxtLink
+            :to="`/admin/paintings/${row.original.category_id}`"
+            class="block"
+          >
+            <img
+              :src="row.original.img_md"
+              :alt="row.original.name"
+              class="size-12 max-w-none rounded object-cover"
+            />
+          </NuxtLink>
+        </template>
+
+        <template #name-cell="{ row }">
+          <NuxtLink
+            :to="`/admin/paintings/${row.original.category_id}`"
+            class="font-medium text-highlighted hover:underline"
+          >
+            {{ row.original.name }}
+          </NuxtLink>
         </template>
 
         <template #actions-cell="{ row }">
           <div class="flex justify-end gap-2">
-            <UButton
-              label="Paintings"
-              icon="i-lucide-images"
-              color="neutral"
-              variant="subtle"
-              :to="`/admin/paintings/${row.original.category_id}`"
-              :aria-label="`Manage paintings in ${row.original.name}`"
-            />
             <UButton
               label="Edit"
               icon="i-lucide-pencil"

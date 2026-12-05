@@ -90,7 +90,7 @@ export default defineNuxtConfig({
 
   icon: {
     serverBundle: {
-      collections: ["lucide"],
+      collections: ["lucide", "solar"],
     },
   },
 });
