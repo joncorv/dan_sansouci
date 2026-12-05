@@ -124,7 +124,7 @@ pub async fn login(
         Ok((jar.add(my_cookie), "hey you are authorized".into()))
     } else {
         info!(user, "user wasn't authorized");
-        Err((StatusCode::UNAUTHORIZED, "You're an idiot".into()))
+        Err((StatusCode::UNAUTHORIZED, "Incorrect username or password.".into()))
     }
 }
 
