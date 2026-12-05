@@ -4,8 +4,8 @@ import type { DropdownMenuItem, NavigationMenuItem } from "@nuxt/ui";
 const { $api } = useNuxtApp();
 
 const items: NavigationMenuItem[] = [
-  { label: "Categories", icon: "i-lucide-folder", to: "/admin/categories" },
-  { label: "Slideshow", icon: "i-lucide-images", to: "/admin/slideshow" },
+  { label: "Categories", icon: "i-lucide-layout-grid", to: "/admin/categories" },
+  { label: "Slideshow", icon: "i-lucide-presentation", to: "/admin/slideshow" },
 ];
 
 const userItems: DropdownMenuItem[] = [
@@ -26,8 +26,8 @@ async function logout() {
     >
       <template #header>
         <UButton
-          label="Dan SanSouci Dashboard"
-          :avatar="{ icon: 'i-lucide-palette', color: 'primary' }"
+          label="🚀&nbsp; Dan's Dashboard"
+          size="xl"
           color="neutral"
           variant="ghost"
           to="/admin/categories"
